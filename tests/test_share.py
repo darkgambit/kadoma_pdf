@@ -217,7 +217,9 @@ def test_icon_is_a_file_or_the_executable_not_a_script_call():
 
 
 def test_supported_matches_the_platform():
-    assert shell_integration.supported() is (sys.platform == 'win32')
+    # Default-app registration exists on Windows and macOS; the browser preview
+    # is the only build without it.
+    assert shell_integration.supported() is (sys.platform in ('win32', 'darwin'))
 
 
 def test_extension_and_progid_are_well_formed():

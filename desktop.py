@@ -18,6 +18,25 @@ PRINT_SUFFIX = '.print'
 ERROR_SUFFIX = '.error'
 CRASH_LOG_NAME = 'crash.log'
 _crash_log: object = None
+_queue_lock = threading.Lock()
+_last_queue_stamp = 0
+
+
+def _queue_stamp() -> int:
+    """Strictly increasing stamp for queue files.
+
+    Wall-clock nanoseconds can repeat when a shell fires several launches in
+    quick succession (Windows' clock resolution is coarse). Sorting queue files
+    by name then reorders the requests, so combine can overtake open. Keeping a
+    local monotonic counter closes that gap.
+    """
+    global _last_queue_stamp
+    with _queue_lock:
+        stamp = time.time_ns()
+        if stamp <= _last_queue_stamp:
+            stamp = _last_queue_stamp + 1
+        _last_queue_stamp = stamp
+        return stamp
 
 
 def crash_log_path() -> Path:
@@ -117,7 +136,7 @@ def pending_dir() -> Path:
 
 
 def queue_open(path: str) -> None:
-    name = f'{time.time_ns()}-{secrets.token_hex(4)}{OPEN_SUFFIX}'
+    name = f'{_queue_stamp()}-{secrets.token_hex(4)}{OPEN_SUFFIX}'
     try:
         (pending_dir() / name).write_text(str(path), encoding='utf-8')
     except OSError:
@@ -126,7 +145,7 @@ def queue_open(path: str) -> None:
 
 def queue_combine(paths: list[str]) -> None:
     """Ask the running window to combine these files into one document."""
-    name = f'{time.time_ns()}-{secrets.token_hex(4)}{COMBINE_SUFFIX}'
+    name = f'{_queue_stamp()}-{secrets.token_hex(4)}{COMBINE_SUFFIX}'
     try:
         (pending_dir() / name).write_text(json.dumps(list(paths)), encoding='utf-8')
     except OSError:
@@ -135,7 +154,7 @@ def queue_combine(paths: list[str]) -> None:
 
 def queue_print(paths: list[str]) -> None:
     """Ask the running window to print these files, without opening them."""
-    name = f'{time.time_ns()}-{secrets.token_hex(4)}{PRINT_SUFFIX}'
+    name = f'{_queue_stamp()}-{secrets.token_hex(4)}{PRINT_SUFFIX}'
     try:
         (pending_dir() / name).write_text(json.dumps(list(paths)), encoding='utf-8')
     except OSError:
@@ -195,7 +214,7 @@ def combine_paths_from_tokens(tokens) -> list[str]:
 
 def queue_error(message: str) -> None:
     """Ask the running window to tell the person why a shell request failed."""
-    name = f'{time.time_ns()}-{secrets.token_hex(4)}{ERROR_SUFFIX}'
+    name = f'{_queue_stamp()}-{secrets.token_hex(4)}{ERROR_SUFFIX}'
     try:
         (pending_dir() / name).write_text(message, encoding='utf-8')
     except OSError:
