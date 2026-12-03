@@ -1,0 +1,181 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <title>KADOMA PDF</title>
+  <link rel="icon" type="image/png" href="/static/logo.png">
+  <script src="/static/theme.js"></script>
+  <link rel="stylesheet" href="/static/style.css">
+  <script src="/static/app.js" defer></script>
+</head>
+<body>
+<svg class="icon-definitions" xmlns="http://www.w3.org/2000/svg" aria-hidden="true"><defs>
+<symbol id="i-edit" viewBox="0 0 24 24"><path d="m15 5 4 4M4 20l4-1L20 7a2.8 2.8 0 0 0-4-4L4 15v5Z"/><path d="M12 20h8"/></symbol>
+<symbol id="i-pages" viewBox="0 0 24 24"><rect x="8" y="3" width="12" height="15" rx="2"/><path d="M16 18v3H4V7h4M11 7h6M11 11h6M11 15h3"/></symbol>
+<symbol id="i-convert" viewBox="0 0 24 24"><path d="M4 8h15l-4-4M20 16H5l4 4M19 8l-4 4M5 16l4-4"/></symbol>
+<symbol id="i-form" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="3"/><path d="M7 8h10M7 12h4M14 12h3M7 16h10"/></symbol>
+<symbol id="i-lock" viewBox="0 0 24 24"><rect x="4" y="10" width="16" height="11" rx="3"/><path d="M7 10V7a5 5 0 0 1 10 0v3M12 14v3"/></symbol>
+<symbol id="i-scan" viewBox="0 0 24 24"><path d="M3 7V3h4M17 3h4v4M21 17v4h-4M7 21H3v-4M3 12h18M8 8h8M8 16h8"/></symbol>
+<symbol id="i-help" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9.5 9a2.5 2.5 0 1 1 4 2c-1.5 1-1.5 1-1.5 3M12 17h.01"/></symbol>
+<symbol id="i-folder" viewBox="0 0 24 24"><path d="M3 7V5a2 2 0 0 1 2-2h4l2 3h8a2 2 0 0 1 2 2v1M3 7h17l-3 13H3V7Z"/></symbol>
+<symbol id="i-download" viewBox="0 0 24 24"><path d="M12 3v12m-4-4 4 4 4-4M4 16v5h16v-5"/></symbol>
+<symbol id="i-save" viewBox="0 0 24 24"><path d="M5 3h10l4 4v14H5V3Z"/><path d="M8 3v6h7V3M8 21v-7h8v7"/></symbol>
+<symbol id="i-save-as" viewBox="0 0 24 24"><path d="M5 3h9l3 3v6"/><path d="M5 3v18h7M8 3v6h6V3"/><path d="M18 13v8M15 18l3 3 3-3"/></symbol>
+<symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+<symbol id="i-search" viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 5 5"/></symbol>
+<symbol id="i-chevron" viewBox="0 0 24 24"><path d="m9 5 7 7-7 7"/></symbol>
+<symbol id="i-down" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></symbol>
+<symbol id="i-close" viewBox="0 0 24 24"><path d="m6 6 12 12M6 18 18 6"/></symbol>
+<symbol id="i-undo" viewBox="0 0 24 24"><path d="m8 4-5 5 5 5M3 9h11a6 6 0 0 1 0 12h-3"/></symbol>
+<symbol id="i-redo" viewBox="0 0 24 24"><path d="m16 4 5 5-5 5M21 9H10a6 6 0 0 0 0 12h3"/></symbol>
+<symbol id="i-select" viewBox="0 0 24 24"><path d="m5 3 14 10-7 1-3 7L5 3Z"/></symbol>
+<symbol id="i-text" viewBox="0 0 24 24"><path d="M4 7V4h16v3M12 4v16M8 20h8"/></symbol>
+<symbol id="i-image" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="3"/><circle cx="8" cy="8" r="1.5"/><path d="m3 17 6-6 4 4 3-3 5 5"/></symbol>
+<symbol id="i-highlight" viewBox="0 0 24 24"><path d="m8 14 8-10 5 4-8 10-5-4ZM6 15l-3 5h7l2-3M3 23h18"/></symbol>
+<symbol id="i-comment" viewBox="0 0 24 24"><path d="M4 3h16v14H9l-5 4V3Z"/><path d="M8 8h8M8 12h5"/></symbol>
+<symbol id="i-redact" viewBox="0 0 24 24"><rect x="3" y="8" width="18" height="8" rx="1"/><path d="M5 4h14M5 20h14M7 12h10"/></symbol>
+<symbol id="i-signature" viewBox="0 0 24 24"><path d="M3 17c4-5 8-16 10-13s-2 11-5 12c-3 1-3-2-1-3s5 1 6 1 2-5 4-4-2 7 4 3M3 21h18"/></symbol>
+<symbol id="i-rotate" viewBox="0 0 24 24"><path d="M20 8V3l-4 4a8 8 0 1 0 4 10M20 8h-5"/></symbol>
+<symbol id="i-trash" viewBox="0 0 24 24"><path d="M3 6h18M9 6V3h6v3M5 6l1 15h12l1-15M10 10v7M14 10v7"/></symbol>
+<symbol id="i-copy" viewBox="0 0 24 24"><rect x="8" y="8" width="13" height="13" rx="2"/><path d="M16 8V3H3v13h5"/></symbol>
+<symbol id="i-shield" viewBox="0 0 24 24"><path d="m12 3 8 3v6c0 5-8 9-8 9s-8-4-8-9V6l8-3Z"/><path d="m8 12 3 3 5-6"/></symbol>
+<symbol id="i-check" viewBox="0 0 24 24"><path d="m5 12 4 4L19 6"/></symbol>
+<symbol id="i-info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7h.01"/></symbol>
+<symbol id="i-warning" viewBox="0 0 24 24"><path d="m12 3 10 18H2L12 3Z"/><path d="M12 9v5M12 17h.01"/></symbol>
+<symbol id="i-minimize" viewBox="0 0 24 24"><path d="M5 12h14"/></symbol>
+<symbol id="i-fit" viewBox="0 0 24 24"><path d="M4 4h5M4 4v5M20 4h-5M20 4v5M4 20h5M4 20v-5M20 20h-5M20 20v-5"/></symbol>
+<symbol id="i-file" viewBox="0 0 24 24"><path d="M6 2h8l5 5v15H6V2ZM14 2v6h5M9 12h7M9 16h7"/></symbol>
+<symbol id="i-grip" viewBox="0 0 24 24"><path d="M9 5h.01M15 5h.01M9 12h.01M15 12h.01M9 19h.01M15 19h.01"/></symbol>
+<symbol id="i-share" viewBox="0 0 24 24"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="m8.6 10.6 6.8-4M8.6 13.4l6.8 4"/></symbol>
+<symbol id="i-desktop" viewBox="0 0 24 24"><rect x="2" y="4" width="20" height="13" rx="2"/><path d="M8 21h8M12 17v4"/></symbol>
+<symbol id="i-keyboard" viewBox="0 0 24 24"><rect x="2" y="5" width="20" height="14" rx="3"/><path d="M6 9h.01M10 9h.01M14 9h.01M18 9h.01M6 13h.01M10 13h.01M14 13h.01M18 13h.01M7 16h10"/></symbol>
+<symbol id="i-print" viewBox="0 0 24 24"><path d="M7 9V3h10v6M7 19H5a2 2 0 0 1-2-2v-4a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v4a2 2 0 0 1-2 2h-2"/><rect x="7" y="15" width="10" height="6" rx="1"/><path d="M17 12h.01"/></symbol>
+<symbol id="i-eraser" viewBox="0 0 24 24"><path d="m5 15 8-8a2 2 0 0 1 3 0l3 3a2 2 0 0 1 0 3l-5 5H8l-3-3Z"/><path d="M9 11l5 5M4 21h16"/></symbol>
+<symbol id="i-calendar" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M3 10h18M8 3v4M16 3v4"/><path d="M7 14h3M7 17.5h3M14 14h3"/></symbol>
+<symbol id="i-merge" viewBox="0 0 24 24"><path d="M3 5.5h3.2L12.5 12M3 18.5h3.2L12.5 12"/><rect x="13" y="8" width="8" height="8" rx="2"/></symbol>
+<symbol id="i-split" viewBox="0 0 24 24"><rect x="3" y="3.5" width="7.6" height="17" rx="1.6"/><rect x="13.4" y="3.5" width="7.6" height="17" rx="1.6"/><path d="M12 2v20"/></symbol>
+<symbol id="i-pin" viewBox="0 0 24 24"><path d="M9.4 3h5.2l-.8 5.4 3.3 3.4H6.9l3.3-3.4L9.4 3Z"/><path d="M12 11.8V21"/></symbol>
+<symbol id="i-panel" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2.5"/><path d="M15 4v16"/></symbol>
+<symbol id="i-chevron-up" viewBox="0 0 24 24"><path d="m6 15 6-6 6 6"/></symbol>
+<symbol id="i-layers" viewBox="0 0 24 24"><path d="m12 3 9 5-9 5-9-5 9-5Z"/><path d="m3 13 9 5 9-5"/></symbol>
+<symbol id="i-spark" viewBox="0 0 24 24"><path d="M12 3.5 13.7 9l5.3 1.7-5.3 1.7L12 17.9l-1.7-5.5L5 10.7 10.3 9 12 3.5Z"/><path d="M18.6 3v3.2M20.2 4.6h-3.2M5.6 17.4v2.8M7 18.8H4.2"/></symbol>
+<symbol id="i-settings" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3.1"/><path d="M19.4 13.4a7.6 7.6 0 0 0 0-2.8l2-1.5-2-3.4-2.3 1a7.6 7.6 0 0 0-2.4-1.4L14.3 2h-4l-.4 2.3a7.6 7.6 0 0 0-2.4 1.4l-2.3-1-2 3.4 2 1.5a7.6 7.6 0 0 0 0 2.8l-2 1.5 2 3.4 2.3-1a7.6 7.6 0 0 0 2.4 1.4l.4 2.3h4l.4-2.3a7.6 7.6 0 0 0 2.4-1.4l2.3 1 2-3.4-2-1.5Z"/></symbol>
+<symbol id="i-home" viewBox="0 0 24 24"><path d="M4 10.6 12 4l8 6.6V20a1 1 0 0 1-1 1h-4.5v-6h-5v6H5a1 1 0 0 1-1-1v-9.4Z"/></symbol>
+<symbol id="i-eye" viewBox="0 0 24 24"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/></symbol>
+<symbol id="i-moon" viewBox="0 0 24 24"><path d="M20.5 14.3A8.6 8.6 0 0 1 9.7 3.5a8.5 8.5 0 1 0 10.8 10.8Z"/></symbol>
+<symbol id="i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4.2"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M19.1 4.9l-1.4 1.4M6.3 17.7l-1.4 1.4"/></symbol>
+<symbol id="i-up" viewBox="0 0 24 24"><path d="M12 19V5M6 11l6-6 6 6"/></symbol>
+<symbol id="i-down-arrow" viewBox="0 0 24 24"><path d="M12 5v14M6 13l6 6 6-6"/></symbol>
+</defs></svg>
+<div class="app-shell">
+  <div class="app-main">
+    <header class="topbar">
+      <a class="brand" href="#" id="logo-home" title="KADOMA PDF workspace"><img class="brand-mark" src="/static/logo.png" alt="">KADOMA<span class="brand-dot"> PDF</span></a>
+      <div class="topbar-right">
+        <div class="search-wrap"><svg><use href="#i-search"/></svg><input id="document-search" aria-label="Find in document" placeholder="Find in document" autocomplete="off"><kbd>⌘ / Ctrl F</kbd></div>
+        <button class="icon-button default-app-button" id="default-app-button" title="Make KADOMA PDF your default PDF app" aria-label="Make KADOMA PDF your default PDF app"><svg><use href="#i-desktop"/></svg></button>
+        <button class="icon-button theme-button" id="theme-button" title="Switch to dark mode" aria-label="Switch to dark mode" aria-pressed="false"><svg><use href="#i-moon"/></svg></button>
+        <button class="icon-button keyboard-button" id="keyboard-button" title="Keyboard shortcuts" aria-label="Keyboard shortcuts"><svg><use href="#i-keyboard"/></svg></button>
+        <button class="icon-button" id="help-button" title="Guide" aria-label="Guide"><svg><use href="#i-help"/></svg></button>
+      </div>
+    </header>
+    <div class="menu-bar" id="menu-bar">
+      <button class="menu-collapse" id="menu-collapse" aria-expanded="true" title="Hide the menu" aria-label="Hide the menu"><svg><use href="#i-chevron-up"/></svg></button>
+      <div class="menu-tabs" id="navigation">
+        <button class="nav-item" data-view="home"><svg><use href="#i-home"/></svg><span>Home</span></button>
+        <button class="nav-item active" data-view="edit" aria-current="page"><svg><use href="#i-edit"/></svg><span>Edit</span></button>
+        <button class="nav-item" data-view="pages"><svg><use href="#i-pages"/></svg><span>Pages</span></button>
+        <button class="nav-item" data-view="document"><svg><use href="#i-layers"/></svg><span>Document</span></button>
+        <button class="nav-item" data-view="convert"><svg><use href="#i-convert"/></svg><span>Convert</span></button>
+        <div class="nav-divider"></div>
+        <button class="nav-item" data-view="forms"><svg><use href="#i-form"/></svg><span>Forms</span></button>
+        <button class="nav-item" data-view="protect"><svg><use href="#i-lock"/></svg><span>Protect</span></button>
+        <button class="nav-item" data-view="ocr"><svg><use href="#i-scan"/></svg><span>OCR</span></button>
+        <div class="nav-divider"></div>
+        <button class="nav-item" data-view="ai"><svg><use href="#i-spark"/></svg><span>Read</span></button>
+      </div>
+      <div class="menu-panels">
+        <button class="panel-toggle" id="toggle-thumbnails" aria-pressed="false" title="Show the page thumbnails"><svg><use href="#i-pages"/></svg><span>Pages</span></button>
+        <button class="panel-toggle" id="toggle-tools" aria-pressed="true" title="Hide the tools panel"><svg><use href="#i-panel"/></svg><span>Tools</span></button>
+        <button class="panel-toggle" id="toggle-rail" aria-pressed="true" title="Hide the list of all tools"><svg><use href="#i-grip"/></svg><span>All tools</span></button>
+        <button class="panel-toggle" id="toggle-focus" aria-pressed="false" title="Hide the panels for the largest page"><svg><use href="#i-fit"/></svg><span>Focus</span></button>
+      </div>
+    </div>
+    <section class="document-bar" id="document-bar" aria-label="Document actions">
+      <div class="document-icon"><svg><use href="#i-file"/></svg><span>PDF</span></div>
+      <div class="document-heading"><h1 id="document-name">Your next great document.</h1><div class="document-subtitle"><span id="document-details">Starting your offline workspace…</span><span class="local-dot"></span><span id="document-change">Stored in memory</span></div></div>
+      <button class="doc-switcher" id="doc-switcher" aria-expanded="false" aria-haspopup="true" title="Documents open in this workspace" hidden><svg><use href="#i-layers"/></svg><span id="doc-switcher-count">1</span><span class="doc-switcher-label">open</span><svg class="chevron"><use href="#i-down"/></svg></button>
+      <div class="document-actions">
+        <button class="icon-button new-document-button" id="new-document" title="New blank PDF" aria-label="New blank PDF"><svg><use href="#i-plus"/></svg></button>
+        <button class="button secondary" id="open-document" title="Open a PDF, image or Office document"><svg><use href="#i-folder"/></svg><span class="button-label">Open file</span></button>
+        <button class="button secondary" id="merge-document" title="Combine several PDFs, images or Office files into one"><svg><use href="#i-merge"/></svg><span class="button-label">Merge</span></button>
+        <button class="button secondary" id="split-document" title="Split this PDF into several files"><svg><use href="#i-split"/></svg><span class="button-label">Split</span></button>
+        <button class="button secondary" id="share-document" title="Send or share this PDF"><svg><use href="#i-share"/></svg><span class="button-label">Share</span></button>
+        <button class="button secondary" id="print-document" title="Preview and print (Ctrl/⌘ P)"><svg><use href="#i-print"/></svg><span class="button-label">Print</span></button>
+        <button class="button secondary" id="clear-fields" title="Clear everything filled into the form fields"><svg><use href="#i-eraser"/></svg><span class="button-label">Clear</span></button>
+        <button class="button secondary" id="export-document" title="Export a copy in another format"><svg><use href="#i-download"/></svg><span class="button-label">Export</span><svg class="small-icon"><use href="#i-down"/></svg></button>
+        <button class="button secondary" id="save-as-document" title="Save a copy under a new name (Ctrl/⌘ Shift S)"><svg><use href="#i-save-as"/></svg><span class="button-label">Save as</span></button>
+        <button class="button primary" id="save-document" title="Save over this file (Ctrl/⌘ S)"><svg><use href="#i-save"/></svg><span class="button-label">Save</span></button>
+      </div>
+    </section>
+    <nav class="document-tabs" id="document-tabs" aria-label="Open documents" hidden></nav>
+    <section class="toolbar" id="toolbar" aria-label="Editing toolbar">
+      <div class="history-tools"><button class="icon-button" id="undo" title="Undo (Ctrl/⌘ Z)" aria-label="Undo" disabled><svg><use href="#i-undo"/></svg></button><button class="icon-button" id="redo" title="Redo (Ctrl/⌘ Shift Z)" aria-label="Redo" disabled><svg><use href="#i-redo"/></svg></button></div>
+      <div class="toolbar-divider"></div>
+      <div id="context-tools" class="context-tools"></div>
+      <div class="zoom-tools"><button class="icon-button" id="zoom-out" title="Zoom out" aria-label="Zoom out"><svg><use href="#i-minimize"/></svg></button><select id="zoom-select" aria-label="Page zoom"><option value="fit">Fit width</option><option value="page">Fit page</option><option value="0.5">50%</option><option value="0.75">75%</option><option value="1">100%</option><option value="1.25">125%</option><option value="1.5">150%</option><option value="2">200%</option><option value="2.5">250%</option><option value="3">300%</option></select><button class="icon-button" id="zoom-in" title="Zoom in" aria-label="Zoom in"><svg><use href="#i-plus"/></svg></button></div>
+    </section>
+    <div class="workspace" id="workspace">
+      <aside class="pages-panel" id="pages-panel" aria-label="Page thumbnails" hidden>
+        <div class="panel-heading"><h2>Pages <span id="page-count" class="count-badge">—</span></h2><button class="icon-button small" id="add-pages" title="Add pages" aria-label="Add pages"><svg><use href="#i-plus"/></svg></button></div>
+        <div id="thumbnails" class="thumbnails"><div class="thumb-skeleton"></div><div class="thumb-skeleton"></div></div>
+        <div class="pages-footnote"><svg><use href="#i-grip"/></svg><span>Ctrl/Shift-click to select · drag to move</span></div>
+      </aside>
+      <aside class="inspector-rail" id="inspector-rail" aria-label="Tool settings">
+        <button class="rail-tab" id="inspector-tab" aria-expanded="true" title="Show the tools panel" aria-label="Show the tools panel"><svg><use href="#i-panel"/></svg><span>Tools</span></button>
+        <button class="icon-button small inspector-pin" id="inspector-pin" aria-pressed="true" title="Auto-hide the tools panel" aria-label="Auto-hide the tools panel"><svg><use href="#i-pin"/></svg></button>
+        <div class="inspector" id="inspector"></div>
+      </aside>
+      <main class="canvas-area" id="canvas-area" aria-label="PDF document">
+        <div class="canvas-topline"><span class="page-location"><span class="small-pdf-badge">PDF</span><span>Page</span><input type="number" id="current-page" min="1" value="1" aria-label="Current page"><span id="total-pages">of —</span><button class="icon-button small" id="previous-page" aria-label="Previous page"><svg class="flipped"><use href="#i-chevron"/></svg></button><button class="icon-button small" id="next-page" aria-label="Next page"><svg><use href="#i-chevron"/></svg></button></span><span class="canvas-mode" id="canvas-mode"><span class="purple-dot"></span>Edit workspace</span></div>
+        <div class="canvas-scroll" id="canvas-scroll">
+          <div class="page-stack" id="page-stack"></div>
+          <!-- The editing layer lives here until it is moved into whichever page
+               is current; a page stack is rebuilt without destroying it. -->
+          <div id="overlay-home" hidden>
+            <div class="page-overlay" id="page-overlay"></div>
+            <div class="selection-box" id="selection-box" hidden></div>
+            <div class="inline-editor" id="inline-editor" hidden><div class="inline-text" id="inline-text" contenteditable="true" role="textbox" aria-multiline="false" aria-label="Edit text on the page" spellcheck="false"></div><div class="inline-toolbar" id="inline-toolbar"><span class="inline-hint" id="inline-hint">Enter applies · Esc cancels</span><select id="inline-family" aria-label="Font family"><option value="sans-serif">Sans</option><option value="serif">Serif</option><option value="monospace">Mono</option></select><button class="style-toggle bold" id="inline-bold" type="button" aria-pressed="false" title="Bold" aria-label="Bold">B</button><button class="style-toggle italic" id="inline-italic" type="button" aria-pressed="false" title="Italic" aria-label="Italic">I</button><input id="inline-size" type="number" min="6" max="96" step=".5" aria-label="Font size in points" title="Font size in points"><input id="inline-color" type="color" aria-label="Text color"><button class="icon-button small" id="inline-delete" title="Delete this text" aria-label="Delete this text"><svg><use href="#i-trash"/></svg></button><button class="icon-button small" id="inline-cancel" title="Cancel (Esc)" aria-label="Cancel editing"><svg><use href="#i-close"/></svg></button><button class="inline-apply" id="inline-apply" title="Apply (Enter)">Apply</button></div></div>
+          </div>
+          <div class="page-underlay"><span id="tool-hint">Click text on the page to start editing</span></div>
+        </div>
+        <div class="organizer" id="organizer" hidden></div>
+      </main>
+      <!-- The same list the home screen shows on the right, kept beside the
+           document so a tool is one press away while reading. It can be put
+           away from the menu bar. -->
+      <aside class="tool-rail" id="tool-rail" aria-label="All tools">
+        <div class="home-rail-title">All tools</div>
+        <div id="tool-rail-list"></div>
+      </aside>
+    </div>
+    <section class="home-view" id="home-view" hidden aria-label="Home">
+      <div class="home-main">
+        <div class="home-search"><svg><use href="#i-search"/></svg><input id="home-search" type="search" placeholder="Search tools" aria-label="Search tools" autocomplete="off"></div>
+        <div id="home-sections"></div>
+      </div>
+      <aside class="home-rail" id="home-rail" aria-label="All tools"></aside>
+    </section>
+    <footer class="statusbar"><span><span class="status-dot"></span><span id="status-text">All processing happens on your device</span></span><span class="status-right"><svg><use href="#i-shield"/></svg>No uploads. No account. Just your files.<span class="status-version">v0.29.8</span></span></footer>
+  </div>
+</div>
+<input type="file" id="file-input" hidden accept=".pdf,.png,.jpg,.jpeg,.webp,.tif,.tiff,.bmp,.docx,.xlsx,.pptx,.doc,.xls,.ppt,.odt,.ods,.odp,.html,.htm,.txt,.md">
+<input type="file" id="image-input" hidden accept="image/png,image/jpeg,image/webp">
+<dialog id="modal" class="modal"><div id="modal-content"></div></dialog>
+<div class="toast-stack" id="toast-stack" role="status" aria-live="polite"></div>
+<div class="busy-overlay" id="busy-overlay" hidden><div class="busy-card"><span class="spinner"></span><strong id="busy-title">Working locally…</strong><span id="busy-description">Your file never leaves this device.</span></div></div>
+<div class="drop-overlay" id="drop-overlay" hidden><div><svg><use href="#i-folder"/></svg><h2>A new home for your PDF.</h2><p>Drop a file to open it. Drop multiple files to combine them.</p></div></div>
+</body>
+</html>

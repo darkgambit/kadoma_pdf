@@ -1,0 +1,1 @@
+Keeps the frozen pptx/oxml directory present so relative ../templates resource paths resolve.

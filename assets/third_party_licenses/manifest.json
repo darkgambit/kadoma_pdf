@@ -1,0 +1,370 @@
+[
+  {
+    "name": "altgraph",
+    "version": "0.17.5",
+    "licenseFiles": [
+      "altgraph-0.17.5.dist-info__LICENSE"
+    ]
+  },
+  {
+    "name": "annotated-doc",
+    "version": "0.0.5",
+    "licenseFiles": [
+      "annotated_doc-0.0.5.dist-info__licenses__LICENSE"
+    ]
+  },
+  {
+    "name": "annotated-types",
+    "version": "0.8.0",
+    "licenseFiles": [
+      "annotated_types-0.8.0.dist-info__licenses__LICENSE"
+    ]
+  },
+  {
+    "name": "anyio",
+    "version": "4.15.1",
+    "licenseFiles": [
+      "anyio-4.15.1.dist-info__licenses__LICENSE"
+    ]
+  },
+  {
+    "name": "bottle",
+    "version": "0.13.4",
+    "licenseFiles": [
+      "bottle-0.13.4.dist-info__licenses__LICENSE"
+    ]
+  },
+  {
+    "name": "certifi",
+    "version": "2026.7.22",
+    "licenseFiles": [
+      "certifi-2026.7.22.dist-info__licenses__LICENSE"
+    ]
+  },
+  {
+    "name": "cffi",
+    "version": "2.1.1",
+    "licenseFiles": [
+      "cffi-2.1.1.dist-info__licenses__LICENSE"
+    ]
+  },
+  {
+    "name": "charset-normalizer",
+    "version": "3.5.2",
+    "licenseFiles": [
+      "charset_normalizer-3.5.2.dist-info__licenses__LICENSE"
+    ]
+  },
+  {
+    "name": "click",
+    "version": "8.5.0",
+    "licenseFiles": [
+      "click-8.5.0.dist-info__licenses__LICENSE.txt"
+    ]
+  },
+  {
+    "name": "clr_loader",
+    "version": "0.3.1",
+    "licenseFiles": [
+      "clr_loader-0.3.1.dist-info__licenses__LICENSE"
+    ]
+  },
+  {
+    "name": "colorama",
+    "version": "0.4.6",
+    "licenseFiles": [
+      "colorama-0.4.6.dist-info__licenses__LICENSE.txt"
+    ]
+  },
+  {
+    "name": "cryptography",
+    "version": "50.0.2",
+    "licenseFiles": [
+      "cryptography-50.0.2.dist-info__licenses__LICENSE",
+      "cryptography-50.0.2.dist-info__licenses__LICENSE.APACHE",
+      "cryptography-50.0.2.dist-info__licenses__LICENSE.BSD"
+    ]
+  },
+  {
+    "name": "et_xmlfile",
+    "version": "2.0.0",
+    "licenseFiles": []
+  },
+  {
+    "name": "fastapi",
+    "version": "0.143.0",
+    "licenseFiles": [
+      "fastapi-0.143.0.dist-info__licenses__LICENSE"
+    ]
+  },
+  {
+    "name": "h11",
+    "version": "0.16.0",
+    "licenseFiles": [
+      "h11-0.16.0.dist-info__licenses__LICENSE.txt"
+    ]
+  },
+  {
+    "name": "httpcore",
+    "version": "1.0.9",
+    "licenseFiles": [
+      "httpcore-1.0.9.dist-info__licenses__LICENSE.md"
+    ]
+  },
+  {
+    "name": "idna",
+    "version": "3.20",
+    "licenseFiles": [
+      "idna-3.20.dist-info__licenses__LICENSE.md"
+    ]
+  },
+  {
+    "name": "lxml",
+    "version": "6.1.3",
+    "licenseFiles": [
+      "lxml-6.1.3.dist-info__licenses__LICENSE.txt",
+      "lxml-6.1.3.dist-info__licenses__LICENSES.txt"
+    ]
+  },
+  {
+    "name": "olefile",
+    "version": "0.47",
+    "licenseFiles": [
+      "olefile-0.47.dist-info__LICENSE.txt",
+      "olefile__LICENSE.txt",
+      "olefile__doc__License.html",
+      "olefile__doc__License.md"
+    ]
+  },
+  {
+    "name": "openpyxl",
+    "version": "3.1.5",
+    "licenseFiles": []
+  },
+  {
+    "name": "opentelemetry-api",
+    "version": "1.45.1",
+    "licenseFiles": [
+      "opentelemetry_api-1.45.1.dist-info__licenses__LICENSE"
+    ]
+  },
+  {
+    "name": "packaging",
+    "version": "26.3",
+    "licenseFiles": [
+      "packaging-26.3.dist-info__licenses__LICENSE",
+      "packaging-26.3.dist-info__licenses__LICENSE.APACHE",
+      "packaging-26.3.dist-info__licenses__LICENSE.BSD"
+    ]
+  },
+  {
+    "name": "pdfminer.six",
+    "version": "20260107",
+    "licenseFiles": [
+      "pdfminer_six-20260107.dist-info__licenses__LICENSE"
+    ]
+  },
+  {
+    "name": "pdfplumber",
+    "version": "0.11.10",
+    "licenseFiles": [
+      "pdfplumber-0.11.10.dist-info__licenses__LICENSE.txt"
+    ]
+  },
+  {
+    "name": "pefile",
+    "version": "2024.8.26",
+    "licenseFiles": [
+      "pefile-2024.8.26.dist-info__LICENSE"
+    ]
+  },
+  {
+    "name": "pillow",
+    "version": "12.3.0",
+    "licenseFiles": [
+      "pillow-12.3.0.dist-info__licenses__LICENSE"
+    ]
+  },
+  {
+    "name": "proxy_tools",
+    "version": "0.1.0",
+    "licenseFiles": []
+  },
+  {
+    "name": "pycparser",
+    "version": "3.11",
+    "licenseFiles": [
+      "pycparser-3.11.dist-info__licenses__LICENSE"
+    ]
+  },
+  {
+    "name": "pydantic",
+    "version": "2.14.1",
+    "licenseFiles": [
+      "pydantic-2.14.1.dist-info__licenses__LICENSE"
+    ]
+  },
+  {
+    "name": "pydantic_core",
+    "version": "2.50.1",
+    "licenseFiles": [
+      "pydantic_core-2.50.1.dist-info__licenses__LICENSE"
+    ]
+  },
+  {
+    "name": "Pygments",
+    "version": "2.21.0",
+    "licenseFiles": [
+      "pygments-2.21.0.dist-info__licenses__LICENSE"
+    ]
+  },
+  {
+    "name": "pyinstaller",
+    "version": "6.22.3",
+    "licenseFiles": [
+      "pyinstaller-6.22.3.dist-info__licenses__COPYING.txt"
+    ]
+  },
+  {
+    "name": "pyinstaller-hooks-contrib",
+    "version": "2026.8",
+    "licenseFiles": [
+      "pyinstaller_hooks_contrib-2026.8.dist-info__licenses__LICENSE"
+    ]
+  },
+  {
+    "name": "pymupdf",
+    "version": "1.28.2",
+    "licenseFiles": [
+      "pymupdf-1.28.2.dist-info__COPYING"
+    ]
+  },
+  {
+    "name": "pypdfium2",
+    "version": "5.14.0",
+    "licenseFiles": []
+  },
+  {
+    "name": "pytesseract",
+    "version": "0.3.13",
+    "licenseFiles": [
+      "pytesseract-0.3.13.dist-info__LICENSE"
+    ]
+  },
+  {
+    "name": "pythonnet",
+    "version": "3.2.1",
+    "licenseFiles": [
+      "pythonnet-3.2.1.dist-info__licenses__LICENSE"
+    ]
+  },
+  {
+    "name": "python-docx",
+    "version": "1.2.0",
+    "licenseFiles": [
+      "python_docx-1.2.0.dist-info__licenses__LICENSE"
+    ]
+  },
+  {
+    "name": "python-multipart",
+    "version": "0.0.32",
+    "licenseFiles": [
+      "python_multipart-0.0.32.dist-info__licenses__LICENSE.txt"
+    ]
+  },
+  {
+    "name": "python-pptx",
+    "version": "1.0.2",
+    "licenseFiles": [
+      "python_pptx-1.0.2.dist-info__LICENSE"
+    ]
+  },
+  {
+    "name": "pywebview",
+    "version": "6.2.1",
+    "licenseFiles": [
+      "pywebview-6.2.1.dist-info__licenses__LICENSE"
+    ]
+  },
+  {
+    "name": "pywin32",
+    "version": "312",
+    "licenseFiles": [
+      "adodbapi__license.txt",
+      "pythonwin__License.txt",
+      "pythonwin__Scintilla-License.txt",
+      "pythonwin__pywin__idle__LICENSE.txt",
+      "pywin32-312.dist-info__licenses__adodbapi__license.txt",
+      "pywin32-312.dist-info__licenses__com__License.txt",
+      "pywin32-312.dist-info__licenses__com__win32comext__mapi__src__MAPIStubLibrary__LICENSE",
+      "pywin32-312.dist-info__licenses__pythonwin__License.txt",
+      "pywin32-312.dist-info__licenses__pythonwin__Scintilla__License.txt",
+      "pywin32-312.dist-info__licenses__pythonwin__pywin__idle__LICENSE.txt",
+      "pywin32-312.dist-info__licenses__win32__License.txt",
+      "win32__License.txt",
+      "win32com__License.txt",
+      "win32comext__License.txt",
+      "win32comext__mapi__MAPIStubLibrary-License.txt",
+      "win32comext__mapi__NOTICE.md"
+    ]
+  },
+  {
+    "name": "pywin32-ctypes",
+    "version": "0.2.3",
+    "licenseFiles": [
+      "pywin32_ctypes-0.2.3.dist-info__LICENSE.txt"
+    ]
+  },
+  {
+    "name": "reportlab",
+    "version": "5.0.1",
+    "licenseFiles": [
+      "reportlab-5.0.1.dist-info__licenses__LICENSE",
+      "reportlab__fonts__DarkGarden-copying-gpl.txt",
+      "reportlab__fonts__DarkGarden-copying.txt",
+      "reportlab__fonts__bitstream-vera-license.txt"
+    ]
+  },
+  {
+    "name": "six",
+    "version": "1.17.0",
+    "licenseFiles": [
+      "six-1.17.0.dist-info__LICENSE"
+    ]
+  },
+  {
+    "name": "starlette",
+    "version": "1.7.0",
+    "licenseFiles": [
+      "starlette-1.7.0.dist-info__licenses__LICENSE.md"
+    ]
+  },
+  {
+    "name": "typing_extensions",
+    "version": "4.16.0",
+    "licenseFiles": [
+      "typing_extensions-4.16.0.dist-info__licenses__LICENSE"
+    ]
+  },
+  {
+    "name": "typing-inspection",
+    "version": "0.4.4",
+    "licenseFiles": [
+      "typing_inspection-0.4.4.dist-info__licenses__LICENSE"
+    ]
+  },
+  {
+    "name": "uvicorn",
+    "version": "0.54.0",
+    "licenseFiles": [
+      "uvicorn-0.54.0.dist-info__licenses__LICENSE.md"
+    ]
+  },
+  {
+    "name": "xlsxwriter",
+    "version": "3.2.9",
+    "licenseFiles": [
+      "xlsxwriter-3.2.9.dist-info__LICENSE.txt"
+    ]
+  }
+]

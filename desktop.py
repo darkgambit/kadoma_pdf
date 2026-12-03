@@ -14,6 +14,91 @@ from pathlib import Path
 MUTEX_NAME = 'Local\\KADOMASingleInstance'
 OPEN_SUFFIX = '.open'
 COMBINE_SUFFIX = '.combine'
+PRINT_SUFFIX = '.print'
+ERROR_SUFFIX = '.error'
+CRASH_LOG_NAME = 'crash.log'
+_crash_log: object = None
+
+
+def crash_log_path() -> Path:
+    """Where an unexpected exit leaves its receipt."""
+    base = os.environ.get('LOCALAPPDATA') or os.environ.get('XDG_CACHE_HOME')
+    root = Path(base) if base else Path.home() / '.cache'
+    return root / 'KADOMA' / CRASH_LOG_NAME
+
+
+def _write_crash(header: str, detail: str) -> None:
+    try:
+        _crash_log.write(f'\n{time.strftime("%Y-%m-%d %H:%M:%S")} pid={os.getpid()} '
+                         f'{header}\n{detail}\n')  # type: ignore[union-attr]
+        _crash_log.flush()  # type: ignore[union-attr]
+    except Exception:
+        pass
+
+
+def install_crash_log() -> None:
+    """Record faults that would otherwise leave a window silently gone.
+
+    A shipped `console=False` build has nowhere to print. PyMuPDF and the WebView
+    can fail inside native code, where a Python `except` never runs, and the
+    person just sees the window disappear. A local log with faulthandler's
+    thread dump turns that into something we can actually diagnose.
+
+    Only exception type, message and stack are recorded. No document bytes,
+    text or passwords go into this file.
+    """
+    global _crash_log
+    try:
+        path = crash_log_path()
+        path.parent.mkdir(parents=True, exist_ok=True)
+        handle = path.open('a', encoding='utf-8', buffering=1)
+    except OSError:
+        return
+    _crash_log = handle
+    try:
+        import logging
+        file_log = logging.FileHandler(path, encoding='utf-8')
+        file_log.setLevel(logging.WARNING)
+        file_log.setFormatter(logging.Formatter('%(asctime)s %(levelname)s %(name)s: %(message)s'))
+        logging.getLogger().addHandler(file_log)
+    except Exception:
+        pass
+    try:
+        import faulthandler
+        faulthandler.enable(file=handle)
+    except Exception:
+        pass
+    try:
+        import threading
+        import traceback
+
+        original_excepthook = sys.excepthook
+
+        def on_exception(kind, value, tb):
+            _write_crash('unhandled exception',
+                         ''.join(traceback.format_exception(kind, value, tb)))
+            original_excepthook(kind, value, tb)
+
+        sys.excepthook = on_exception
+
+        original_thread_hook = getattr(threading, 'excepthook', None)
+
+        def on_thread_exception(args):
+            name = getattr(args.thread, 'name', '?')
+            _write_crash(f'unhandled thread exception ({name})',
+                         ''.join(traceback.format_exception(args.exc_type, args.exc_value,
+                                                            args.exc_traceback)))
+            if original_thread_hook:
+                original_thread_hook(args)
+
+        threading.excepthook = on_thread_exception
+    except Exception:
+        pass
+    try:
+        from app import __version__
+    except Exception:
+        __version__ = 'unknown'
+    _write_crash(f'started version={__version__} frozen={bool(getattr(sys, "frozen", False))}', '')
 
 
 def pending_dir() -> Path:
@@ -48,17 +133,90 @@ def queue_combine(paths: list[str]) -> None:
         pass
 
 
+def queue_print(paths: list[str]) -> None:
+    """Ask the running window to print these files, without opening them."""
+    name = f'{time.time_ns()}-{secrets.token_hex(4)}{PRINT_SUFFIX}'
+    try:
+        (pending_dir() / name).write_text(json.dumps(list(paths)), encoding='utf-8')
+    except OSError:
+        pass
+
+
+def log_shell_request(kind: str, values) -> None:
+    """Record what the shell actually passed, for diagnosing a right-click.
+
+    Explorer's `%*` expansion cannot be observed from inside a headless test,
+    so when a combine does not arrive as expected this local log is the receipt
+    that says whether Windows sent all the files, one file, or none at all.
+    Only paths the person selected are written, and only on this machine.
+    """
+    try:
+        target = pending_dir().parent / 'shell-requests.log'
+        with target.open('a', encoding='utf-8') as handle:
+            handle.write(f'{time.strftime("%Y-%m-%d %H:%M:%S")} pid={os.getpid()} '
+                         f'{kind} {json.dumps(list(values), ensure_ascii=False)}\n')
+    except (OSError, TypeError):
+        pass
+
+
+def combine_paths_from_tokens(tokens) -> list[str]:
+    """Rebuild the paths Explorer put after ``--combine``.
+
+    A legacy shell verb's ``%*`` is not guaranteed to quote each selected path.
+    ``C:\\My Docs\\invoice january.pdf`` can therefore arrive as three separate
+    arguments, and filtering those with ``Path(...).is_file()`` throws away the
+    whole request — the app starts with an empty workspace and says nothing,
+    which is exactly what "it is not combining" looks like.
+
+    Tokens are re-joined until the candidate names a file or ends in ``.pdf``
+    (every file this verb receives is a PDF, so that extension closes a path).
+    A properly quoted path is one token and passes straight through. Nothing is
+    dropped: an unresolved candidate is still returned, so the engine can name
+    the file that was not there instead of failing silently.
+    """
+    resolved: list[str] = []
+    buffer = ''
+    for raw in tokens or []:
+        if not isinstance(raw, str):
+            continue
+        token = raw.strip().strip('"')
+        if not token:
+            continue
+        candidate = f'{buffer} {token}' if buffer else token
+        if Path(candidate).is_file() or candidate.lower().endswith('.pdf'):
+            resolved.append(candidate)
+            buffer = ''
+        else:
+            buffer = candidate
+    if buffer:
+        resolved.append(buffer)
+    return resolved
+
+
+def queue_error(message: str) -> None:
+    """Ask the running window to tell the person why a shell request failed."""
+    name = f'{time.time_ns()}-{secrets.token_hex(4)}{ERROR_SUFFIX}'
+    try:
+        (pending_dir() / name).write_text(message, encoding='utf-8')
+    except OSError:
+        pass
+
+
 def take_pending() -> list[dict]:
     """Work queued by other launches, oldest first. Each entry is consumed once.
 
-    Two kinds share the queue because they are the same thing: something the
-    shell was asked to do, and a running window that has not done it yet. The
-    timestamp in the file name keeps them in the order they were asked for.
+    Three kinds share the queue because they are the same thing: something the
+    shell was asked to do, and a running window that has not done it yet — open
+    a file, combine a selection, or print a selection. The timestamp in the
+    file name keeps them in the order they were asked for. Errors travel the
+    same way so a failed right-click is never silent.
     """
     found: list[dict] = []
     try:
         items = sorted(list(pending_dir().glob(f'*{OPEN_SUFFIX}')) +
-                       list(pending_dir().glob(f'*{COMBINE_SUFFIX}')))
+                       list(pending_dir().glob(f'*{COMBINE_SUFFIX}')) +
+                       list(pending_dir().glob(f'*{PRINT_SUFFIX}')) +
+                       list(pending_dir().glob(f'*{ERROR_SUFFIX}')))
     except OSError:
         return []
     for item in items:
@@ -69,13 +227,16 @@ def take_pending() -> list[dict]:
             continue
         if not raw:
             continue
-        if item.suffix == COMBINE_SUFFIX:
+        if item.suffix in (COMBINE_SUFFIX, PRINT_SUFFIX):
             try:
                 paths = json.loads(raw)
             except ValueError:
                 continue
             if isinstance(paths, list) and paths:
-                found.append({'action': 'combine', 'paths': [str(path) for path in paths]})
+                action = 'combine' if item.suffix == COMBINE_SUFFIX else 'print'
+                found.append({'action': action, 'paths': [str(path) for path in paths]})
+        elif item.suffix == ERROR_SUFFIX:
+            found.append({'action': 'error', 'message': raw})
         else:
             found.append({'action': 'open', 'path': raw})
     return found
@@ -296,6 +457,7 @@ def self_test(report_path: str | None = None):
     done('share folder prepared and a real .eml built with the PDF attached')
 
     assert '%1' in shell_integration.command_line()
+    assert '--print %*' in shell_integration.print_command(), 'the Explorer Print verb is missing'
     status = shell_integration.status()
     done(f'default-app registration {"available" if status["supported"] else "not applicable on this platform"}')
 
@@ -306,6 +468,15 @@ def self_test(report_path: str | None = None):
     assert hasattr(window_front, 'FrontGuard') and hasattr(window_front, 'set_topmost')
     assert window_front.IS_WINDOWS == (sys.platform == 'win32')
     done('window front hand-off module present in the package')
+
+    # The designer is a new module the server imports at runtime. Building a
+    # real form inside the package proves it was bundled and that its widgets,
+    # fonts and date actions all survive freezing — not just that it imports.
+    from app import form_builder
+    designed = engine.build_form(form_builder.employee_template())
+    assert designed['formCount'] == 28, 'the packaged designer did not produce its fields'
+    assert designed['form']['widgetsCreated'] == 28
+    done('form designer builds a 28-field fillable form in the package')
 
     report = {'product': 'KADOMA PDF', 'version': __version__, 'checks': checks,
               'frozen': bool(getattr(sys, 'frozen', False)), 'executable': sys.executable,
@@ -428,10 +599,14 @@ def main():
     parser.add_argument('--combine', nargs='*', default=None, metavar='PDF',
                         help='Combine these PDFs into one document. Explorer passes '
                              'the selected files here from the right-click menu.')
+    parser.add_argument('--print', nargs='*', default=None, metavar='PDF',
+                        help='Print these PDFs to the default printer. Explorer passes '
+                             'the selected files here from the right-click menu.')
     parser.add_argument('--self-test', action='store_true')
     parser.add_argument('--self-test-output', default=None,
                         help='Write the self-test result as JSON (used by the build script).')
     args = parser.parse_args()
+    install_crash_log()
     if args.self_test:
         # A windowed build has no console, so a failed check would otherwise
         # leave the process sitting there with nothing to show for it — which
@@ -454,7 +629,6 @@ def main():
     import webview
     from app.server import app
     from app.engine import safe_name
-    from app.window_front import FrontGuard
 
     requested = None
     if args.file:
@@ -462,10 +636,35 @@ def main():
         if candidate.is_file():
             requested = str(candidate)
 
-    # One file selected in Explorer is not a combination — it is an open.
-    combining = [str(Path(item)) for item in (args.combine or []) if Path(item).is_file()]
-    if len(combining) == 1:
+    # Explorer's `%*` is not guaranteed to quote every selected path, so the
+    # raw arguments are rebuilt into real paths instead of being filtered with
+    # is_file() and quietly thrown away when the quoting differs.
+    if args.combine is not None:
+        log_shell_request('combine-raw', args.combine)
+    elif args.print is not None:
+        log_shell_request('print-raw', args.print)
+    elif args.file:
+        log_shell_request('open-raw', [args.file])
+    combining = combine_paths_from_tokens(args.combine or [])
+    # The same token-rejoining rule serves both verbs: an unquoted `%*` splits
+    # a path with spaces in either case.
+    printing_paths = combine_paths_from_tokens(args.print or [])
+    combine_requested = args.combine is not None
+    print_requested = args.print is not None
+    # One existing file selected for Combine is an open, not a combination.
+    # For Print it stays a print job — opening the document is not what was asked.
+    if len(combining) == 1 and Path(combining[0]).is_file():
         requested, combining = combining[0], []
+    # Nothing usable arrived at all: say so rather than starting an empty
+    # workspace with no explanation. Bad paths are deliberately kept above —
+    # the engine names the file that was missing when it reads them.
+    shell_error = None
+    if combine_requested and not combining and not requested:
+        shell_error = ('Windows did not pass any PDF files to combine. '
+                       'Try again from the same folder, or use Combine Files inside KADOMA.')
+    if print_requested and not printing_paths:
+        shell_error = ('Windows did not pass any PDF files to print. '
+                       'Try again from the same folder, or open the PDF in KADOMA and use Print.')
 
     # Another copy already running? Hand the work over and leave quietly, so
     # the window the user already has is the one that does it.
@@ -473,8 +672,12 @@ def main():
     if not is_primary:
         if combining:
             queue_combine(combining)
+        elif printing_paths:
+            queue_print(printing_paths)
         elif requested:
             queue_open(requested)
+        elif shell_error:
+            queue_error(shell_error)
         return 0
 
     # The right-click entry is written once per start rather than at install
@@ -492,16 +695,21 @@ def main():
     pending = []
     if combining:
         pending.append({'action': 'combine', 'paths': combining})
+    elif printing_paths:
+        pending.append({'action': 'print', 'paths': printing_paths})
     elif requested:
         pending.append({'action': 'open', 'path': requested})
+    elif shell_error:
+        pending.append({'action': 'error', 'message': shell_error})
     app.state.pending_open = pending
     app.state.pending_lock = threading.Lock()
-    # The window starts on top, but a compose window or a printer driver dialog
-    # has to be able to come in front of it. Routes that open one call this
-    # first; the watcher puts the style back when KADOMA is active again.
-    front = FrontGuard()
-    app.state.release_front = front.release
-    front.start()
+    # Normal windows follow the ordinary Z-order: KADOMA fills the screen but
+    # never pins itself above other applications. A person reading a page can
+    # still bring a browser, a spreadsheet or a mail draft to the front and
+    # maximise it without having to minimise this window first. `yield_front`
+    # stays available as a harmless no-op for routes that used to step aside
+    # while this window was topmost.
+    app.state.release_front = None
 
     def watch_for_opens(stop: threading.Event):
         """Collect work queued by later launches and hand it to the interface."""
@@ -539,10 +747,13 @@ def main():
                                    # starts at 1440x940 wastes the rest of a
                                    # desktop on grey.
                                    maximized=True,
-                                   # ...and it stays in front, so a page being
-                                   # read or copied from is not buried the moment
-                                   # another window is clicked.
-                                   on_top=True,
+                                   # Fill the screen without taking it over:
+                                   # WS_EX_TOPMOST would keep every other
+                                   # application underneath even when the
+                                   # person had switched to it and maximised
+                                   # it, so a second window could not be used
+                                   # until KADOMA was minimised first.
+                                   on_top=False,
                                    # The shell used to ask "close this window?"
                                    # every single time, including for a document
                                    # nobody had touched. The question belongs to
@@ -592,7 +803,6 @@ def main():
         backend = 'edgechromium' if sys.platform == 'win32' else 'cocoa' if sys.platform == 'darwin' else None
         webview.start(gui=backend, debug=False)
     finally:
-        front.stop()
         app.state.release_front = None
         stop_watcher.set()
         server.should_exit = True

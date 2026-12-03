@@ -1,11 +1,26 @@
+# Local environments and caches
 .venv/
+venv/
 __pycache__/
 .pytest_cache/
 *.pyc
-build/
-dist/
-release/
 *.log
 .DS_Store
 Thumbs.db
 .env
+
+# Build outputs (binaries are published as GitHub Release assets)
+build/
+dist/
+release/
+
+# Local QA and delivery artifacts
+qa/
+.workbuddy-ai/
+DELIVERY.json
+BUILD_INFO.json
+QA_REPORT.md
+START_HERE.txt
+EVALUATION-*.md
+*.patch
+*.zip

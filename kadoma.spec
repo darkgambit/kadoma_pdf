@@ -62,7 +62,7 @@ ICON = str(ROOT / 'assets' / ('KADOMA.icns' if IS_MAC else 'KADOMA.ico'))
 MAC_INFO = {
     'CFBundleName': 'KADOMA PDF',
     'CFBundleDisplayName': 'KADOMA PDF',
-    'CFBundleShortVersionString': '0.28.2',
+    'CFBundleShortVersionString': '0.29.8',
     'CFBundleVersion': '1',
     'NSHighResolutionCapable': True,
     'NSAppTransportSecurity': {'NSAllowsLocalNetworking': True},

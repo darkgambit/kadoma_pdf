@@ -1,0 +1,38 @@
+PAPERDESK 0.9 — OFFLINE PDF STUDIO
+
+Windows needs the Microsoft Edge WebView2 runtime. Modern Windows installations
+usually have it, but it is not bundled by this project. Install the official
+Microsoft runtime if the native window cannot start.
+
+Two Windows builds exist. The single-file KADOMA.exe is self-contained: copy
+that one file anywhere and run it, with nothing beside it. It unpacks itself to a
+temporary folder at start-up, so the first launch takes a few seconds longer. The
+portable ZIP instead extracts to a folder; run KADOMA.exe from inside that
+folder and keep the whole folder together — the EXE alone will not work.
+These Windows builds are not Authenticode-signed, so SmartScreen may warn on the
+first run. Compare the file against SHA256SUMS.txt before running it.
+
+macOS uses its built-in WKWebView. Choose the arm64 package for Apple Silicon,
+or x86_64 for Intel. macOS packages from this build kit are ad-hoc signed, NOT
+Apple Developer ID-signed or notarized. Gatekeeper may block downloaded builds.
+For trusted use, review the source and build locally; distribution requires
+proper signing/notarization. Do not disable OS security globally.
+
+LibreOffice is optional for Word/Excel/PowerPoint-to-PDF creation.
+Tesseract and language packs are optional for OCR. Neither engine is bundled.
+Core editing, images, merging, splitting, annotations, forms, visual signatures,
+encryption, redaction, exports and the offline AI reading work without these two
+optional engines. A language model is optional too, and nothing is ever sent to
+one unless you connect it yourself.
+
+Text replacement uses substitute fonts and local content removal. It is not a
+font-identical, whole-document reflow editor. Word and Excel exports are
+best-effort; PowerPoint exports are slide images, not editable slide objects.
+Visual signatures are not certificate-based digital signatures.
+
+Always verify a redacted or converted copy before sharing it. The application
+is an initial version, not a security-audited substitute for Adobe Acrobat.
+
+License: GNU AGPL-3.0-or-later. Complete corresponding application source and
+build scripts must accompany distributions, subject to the license terms.
+No relationship with Adobe is implied.
