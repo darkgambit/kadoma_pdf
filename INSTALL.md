@@ -7,13 +7,14 @@ KADOMA PDF does not need an installer, an account, or administrator rights. Down
 ## 1. Windows — the quick way
 
 1. Go to **https://github.com/darkgambit/kadoma_pdf/releases/latest**.
-2. Download either:
-   - `KADOMA-PDF-0.29.8-Windows-x64-standalone.exe` — one file, about 52 MB. Put it on your Desktop or in Downloads.
+2. Download one of these:
+   - `KADOMA-PDF-0.29.8-Windows-x64-standalone.exe` — one file, about 52 MB. Put it on your Desktop or in Downloads. No installation at all.
+   - `KADOMA-PDF-0.29.8-Windows-x64-Setup.exe` — the traditional installer (about 38 MB). It installs **for your user only** in `%LOCALAPPDATA%\Programs\KADOMA PDF`, adds a Start menu shortcut, and offers a desktop icon. No administrator rights are needed.
    - `KADOMA-PDF-0.29.8-Windows-x64-portable.zip` — right-click → **Extract All**, open the `KADOMA` folder, then run `KADOMA.exe`.
-3. Double-click the file. If Windows says **"Windows protected your PC"**, click **More info → Run anyway**. The build is not code-signed; check the hash first if you prefer (below).
+3. Double-click the file. If Windows says **"Windows protected your PC"**, click **More info → Run anyway**. The build is not code-signed; check the hash first if you prefer (below). After running Setup.exe, launch KADOMA PDF from the Start menu.
 4. Open a PDF with **File → Open**, or drag a PDF onto the window.
 
-That is the whole installation. Nothing is installed system-wide, no background service is started, and no document is uploaded anywhere.
+Nothing is installed system-wide, no background service is started, and no document is uploaded anywhere.
 
 Optional, from inside the app:
 - **Right-click a PDF in File Explorer → Combine with KADOMA PDF** or **Print with KADOMA PDF** — registered for your user account on first launch.
@@ -31,8 +32,9 @@ The `Hash` value must match the line for that filename in `SHA256SUMS.txt`. `cer
 
 ## 3. Update or remove it
 
-- **Update:** download the new release and replace the old EXE or extracted folder. KADOMA does not store your documents; save your work before replacing it.
-- **Remove:** delete the EXE or the extracted folder. To remove the Explorer menu and default-app registration, open KADOMA → **Be your default PDF app** → **Remove the registration**. There is no Start-menu entry or system-wide uninstall step.
+- **Update (standalone/portable):** download the new release and replace the old EXE or extracted folder. KADOMA does not store your documents; save your work before replacing it. If you installed with Setup.exe, download the new Setup.exe and run it over the old install.
+- **Remove (standalone/portable):** delete the EXE or the extracted folder. If you used Setup.exe, remove it in **Settings → Apps → Installed apps → KADOMA PDF → Uninstall**.
+- To remove the Explorer menu and default-app registration, open KADOMA → **Be your default PDF app** → **Remove the registration**.
 - KADOMA keeps only small local state: a theme preference, a crash log under `%LOCALAPPDATA%\KADOMA\crash.log`, and temporary queue files for Explorer requests. No document text or passwords are written to the crash log.
 
 ## 4. Run from source (Windows, macOS or Linux)

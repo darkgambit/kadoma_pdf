@@ -15,11 +15,12 @@ Go to **[Releases](https://github.com/darkgambit/kadoma_pdf/releases)** and take
 | Asset | What it is |
 |---|---|
 | `KADOMA-PDF-0.29.8-Windows-x64-standalone.exe` | Single file. Copy it anywhere and run it. |
+| `KADOMA-PDF-0.29.8-Windows-x64-Setup.exe` | Traditional installer: per-user install, Start menu shortcut, optional desktop icon, uninstall via Settings. |
 | `KADOMA-PDF-0.29.8-Windows-x64-portable.zip` | Folder build; starts faster and is easy to unpack on a USB drive. |
 | `KADOMA-PDF-0.29.8-source.zip` | Complete source and tests. |
 | `KADOMA-PDF-Getting-Started.pdf` | Printed guide. |
 
-Windows may show a SmartScreen warning because the executable is not code-signed. The build is reproducible from the source here; SHA-256 hashes for all four files are in [`SHA256SUMS.txt`](SHA256SUMS.txt).
+Windows may show a SmartScreen warning because the executables are not code-signed. The builds are reproducible from the source here; SHA-256 hashes for all five files are in [`SHA256SUMS.txt`](SHA256SUMS.txt).
 
 Ready-made binaries are **Windows x64 only**. macOS and other platforms can be built from source; see below.
 
