@@ -6,6 +6,8 @@ Current release: **0.29.8** · License: **GNU AGPL-3.0-or-later** · No account,
 
 > KADOMA PDF is an independent application. It is not Adobe Acrobat and does not reproduce Acrobat's interface or feature set.
 
+> **New here?** Follow the step-by-step [installation guide](INSTALL.md). On Windows the short version is: download the standalone EXE from Releases and double-click it — no installer, account or administrator rights needed.
+
 ## Download (free)
 
 Go to **[Releases](https://github.com/darkgambit/kadoma_pdf/releases)** and take the latest one:
@@ -17,7 +19,7 @@ Go to **[Releases](https://github.com/darkgambit/kadoma_pdf/releases)** and take
 | `KADOMA-PDF-0.29.8-source.zip` | Complete source and tests. |
 | `KADOMA-PDF-Getting-Started.pdf` | Printed guide. |
 
-Windows may show a SmartScreen warning because the executable is not code-signed. The build is reproducible from the source here; checksums are in `KADOMA-PDF-SHA256SUMS.txt` on the release page.
+Windows may show a SmartScreen warning because the executable is not code-signed. The build is reproducible from the source here; SHA-256 hashes for all four files are in [`SHA256SUMS.txt`](SHA256SUMS.txt).
 
 Ready-made binaries are **Windows x64 only**. macOS and other platforms can be built from source; see below.
 
