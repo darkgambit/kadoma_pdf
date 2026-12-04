@@ -1,6 +1,12 @@
 # Core engine and local web interface. Python 3.11-3.13 recommended.
 PyMuPDF==1.28.2
 fastapi==0.143.0
+# FastAPI 0.143 calls opentelemetry's get_logger() with three positional
+# arguments, and declares no upper bound on the package. 1.46.0 changed that
+# signature to take one, so a clean install gets a version FastAPI cannot call:
+# every request through TestClient then raises TypeError, which is every API
+# test. Pinned below 1.46 until FastAPI is bumped to match.
+opentelemetry-api<1.46
 uvicorn==0.54.0
 python-multipart==0.0.32
 Pillow>=11.0,<13
