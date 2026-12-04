@@ -46,7 +46,7 @@ const state = {
   doc: null, page: 0, view: 'home', tool: 'view', content: null,
   selection: null, pendingImage: null, pendingDate: null, pendingStamp: null, imageReplaceXref: null,
   sheetURLs: new Set(), fieldType: 'text', dateFormat: 'YYYY-MM-DD', fieldNameDraft: '', formDraft: {}, capabilities: {}, zoom: 'page', busy: 0,
-  pageURL: null, thumbnailURLs: new Set(), imageObserver: null,
+  thumbnailURLs: new Set(), imageObserver: null,
   zoomFactor: 1, renderedScale: 0, sharpenTimer: null,
   renderGeneration: 0, selectedPages: new Set(), anchorPage: null, dragPages: [],
   searchQuery: '', searchMatches: [], searchIndex: 0, searchGeneration: 0,
@@ -944,11 +944,111 @@ function buildPageStack() {
   for (const url of state.sheetURLs) URL.revokeObjectURL(url);
   state.sheetURLs.clear();
   stack.innerHTML = d.pages.map((page, index) => `
-    <div class="paper page-sheet" data-page="${index}">
+    <div class="paper page-sheet" data-page="${index}" data-label="${index + 1}">
       <img class="sheet-image" alt="Page ${index + 1}" draggable="false"
            data-render="/documents/${d.id}/pages/${index}/render?scale=${scale}&revision=${d.revision}">
     </div>`).join('');
   observeSheetImages();
+}
+
+// ----------------------------------------------------- fetching page images
+// The engine renders one page at a time — PyMuPDF is not safe on two threads,
+// so a second request waits for the first to finish. Asking for a dozen pages
+// at once therefore makes nothing faster: it puts the page somebody is actually
+// looking at at the back of a queue of pages they are scrolling past, and on a
+// scanned document that queue runs at about a second a page. So page images go
+// through a short queue, the current page goes to the front of it, and the
+// sheets that have not arrived yet say so instead of being blank.
+const sheetQueue = [];
+const sheetLoads = new WeakMap();
+let sheetInFlight = 0;
+const SHEET_PARALLEL = 2;
+
+// Where a page image comes from. Composed at fetch time rather than baked into
+// the markup, so a re-render after a zoom change can never ask for the old size.
+function sheetRenderURL(index) {
+  const d = state.doc;
+  if (!d || !Number.isInteger(index)) return '';
+  return `/documents/${d.id}/pages/${index}/render?scale=${renderScale().toFixed(2)}&revision=${d.revision}`;
+}
+
+// Returns a promise for the image's blob URL, or null if it could not be
+// fetched. Callers can await it; the queue decides when it actually starts.
+function ensureSheetImage(image, urgent = false) {
+  if (!image) return Promise.resolve(null);
+  if (image.src) return Promise.resolve(image.src);
+  const pending = sheetLoads.get(image);
+  if (pending) {
+    if (urgent) promoteSheetImage(image);
+    return pending;
+  }
+  const sheet = image.closest('.page-sheet');
+  const index = Number(sheet?.dataset.page);
+  const url = sheetRenderURL(index);
+  if (!url) return Promise.resolve(null);
+  image.dataset.render = url;
+  const load = new Promise(resolve => {
+    image._sheetDone = resolve;
+    image.dataset.queued = '1';
+    sheet?.classList.add('is-loading');
+    if (urgent) sheetQueue.unshift(image); else sheetQueue.push(image);
+    pumpSheetQueue();
+  });
+  sheetLoads.set(image, load);
+  return load;
+}
+
+function promoteSheetImage(image) {
+  const at = sheetQueue.indexOf(image);
+  if (at > 0) { sheetQueue.splice(at, 1); sheetQueue.unshift(image); }
+}
+
+function pumpSheetQueue() {
+  while (sheetInFlight < SHEET_PARALLEL && sheetQueue.length) {
+    const image = sheetQueue.shift();
+    if (!image.isConnected || image.src) { settleSheet(image, null); continue; }
+    sheetInFlight++;
+    loadSheetImage(image).finally(() => { sheetInFlight--; pumpSheetQueue(); });
+  }
+}
+
+function settleSheet(image, url) {
+  const done = image._sheetDone;
+  image._sheetDone = null;
+  delete image.dataset.queued;
+  if (done) done(url);
+}
+
+// One page image, retried twice before giving up. A single failed fetch used to
+// leave the page permanently empty with nothing on screen to say why and
+// nothing that would ever ask for it again.
+async function loadSheetImage(image) {
+  const sheet = image.closest('.page-sheet');
+  for (let attempt = 0; attempt < 3; attempt++) {
+    try {
+      const response = await api(image.dataset.render, {raw: true});
+      const blob = await response.blob();
+      if (!image.isConnected) { settleSheet(image, null); return; }
+      const url = URL.createObjectURL(blob);
+      state.sheetURLs.add(url);
+      image.src = url;
+      sheet?.classList.remove('is-loading', 'is-failed');
+      sheet?.removeAttribute('data-error');
+      settleSheet(image, url);
+      return;
+    } catch (error) {
+      if (!image.isConnected) { settleSheet(image, null); return; }
+      if (attempt < 2) { await new Promise(wait => setTimeout(wait, 350 * (attempt + 1))); continue; }
+      sheet?.classList.remove('is-loading');
+      sheet?.classList.add('is-failed');
+      sheet?.setAttribute('data-error', 'This page did not load. Click it to try again.');
+      // Forget the settled promise so scrolling the page back into view is
+      // another attempt rather than a replay of this failure.
+      sheetLoads.delete(image);
+      settleSheet(image, null);
+      return;
+    }
+  }
 }
 
 // Pages are fetched as they come near the viewport, not all at once: a 200-page
@@ -959,10 +1059,11 @@ function observeSheetImages() {
   const observer = new IntersectionObserver(entries => {
     entries.forEach(entry => {
       const image = entry.target;
-      if (!entry.isIntersecting || image.src || !image.dataset.render) return;
-      // Through the same helper the thumbnails use: the render endpoint needs
-      // the session token, which an <img src> cannot carry.
-      loadThumbnail(image, state.sheetURLs);
+      if (!entry.isIntersecting || image.src) return;
+      // Through the queue rather than directly: the render endpoint needs the
+      // session token, which an <img src> cannot carry, and the engine can only
+      // draw one page at a time.
+      ensureSheetImage(image);
     });
   }, {root, rootMargin: '800px 0px'});
   $$('.sheet-image').forEach(image => observer.observe(image));
@@ -985,7 +1086,8 @@ function focusSheet(index) {
   const image = $('.sheet-image', sheet);
   if (image) {
     image.id = 'pdf-page';
-    if (!image.src && image.dataset.render) loadThumbnail(image, state.sheetURLs);
+    // The page being worked on is wanted now, not after the pages above it.
+    ensureSheetImage(image, true);
   }
   const layer = ['#page-overlay', '#selection-box', '#inline-editor'].map(selector => $(selector));
   if (layer.some(node => !node)) return;
@@ -1014,27 +1116,30 @@ async function renderPage() {
   buildPageStack();
   focusSheet(page);
   state.renderedScale = renderScale();
-  $('#pdf-page').style.opacity = '.55';
+  const image = $('#pdf-page');
+  // A page that is already on screen stays on screen. Dimming it here is what
+  // made the page look like it had gone blank every time the scroll position
+  // moved onto it; only a page with nothing to show gets the faded treatment.
+  if (image && !image.src) image.style.opacity = '.55';
   try {
-    const [response, content] = await Promise.all([
-      api(`/documents/${doc.id}/pages/${page}/render?scale=${renderScale().toFixed(2)}&revision=${doc.revision}`, {raw:true}),
+    // The stack has usually already fetched this page on the way past, so this
+    // resolves from memory. When it has not, the queue has just been told to put
+    // it first. Either way there is no second render of the same page.
+    const [url, content] = await Promise.all([
+      ensureSheetImage(image, true),
       api(`/documents/${doc.id}/pages/${page}/content`).catch(error => {
         if (error.status === 403) return {spans:[],images:[],widgets:[],annotations:[]};
         throw error;
       }),
     ]);
-    const blob = await response.blob();
     if (generation !== state.renderGeneration) return;
-    const url = URL.createObjectURL(blob);
-    if (state.pageURL) URL.revokeObjectURL(state.pageURL);
-    state.pageURL = url;
     state.content = content;
-    $('#pdf-page').src = url;
-    $('#pdf-page').style.opacity = '1';
+    if (url && image && image.src !== url) image.src = url;
+    if (image) image.style.opacity = '1';
     renderOverlay();
     renderInspector();
   } catch (error) {
-    if (generation === state.renderGeneration) { $('#pdf-page').style.opacity = '1'; showError(error); }
+    if (generation === state.renderGeneration) { if (image) image.style.opacity = '1'; showError(error); }
   }
 }
 
@@ -1092,14 +1197,21 @@ function observeImages(root) {
   $$('img[data-render]', root).forEach(image => state.imageObserver.observe(image));
 }
 async function loadThumbnail(image, bucket = state.thumbnailURLs) {
-  try {
-    const response = await api(image.dataset.render, {raw:true});
-    const blob = await response.blob();
-    if (!image.isConnected) return;
-    const url = URL.createObjectURL(blob);
-    bucket.add(url);
-    image.src = url;
-  } catch { image.alt = 'Preview unavailable'; }
+  for (let attempt = 0; attempt < 2; attempt++) {
+    try {
+      const response = await api(image.dataset.render, {raw:true});
+      const blob = await response.blob();
+      if (!image.isConnected) return;
+      const url = URL.createObjectURL(blob);
+      bucket.add(url);
+      image.src = url;
+      return;
+    } catch {
+      if (!image.isConnected) return;
+      if (attempt === 0) { await new Promise(wait => setTimeout(wait, 400)); continue; }
+      image.alt = 'Preview unavailable';
+    }
+  }
 }
 // Selection lives in one Set shared by the thumbnails and the organizer, so a
 // group picked in either place can be dragged in either place.
@@ -4211,6 +4323,19 @@ $('#canvas-scroll').addEventListener('scroll', () => {
 $('#canvas-scroll').addEventListener('contextmenu', event => {
   if (!state.doc || state.view !== 'edit') return;
   pageContextMenu(event, state.page);
+});
+// A page that failed to load is not a dead end: clicking it asks again. Without
+// this the only way out of a failed page was to close and reopen the document.
+$('#canvas-scroll').addEventListener('click', event => {
+  const sheet = event.target.closest?.('.page-sheet.is-failed');
+  if (!sheet) return;
+  const image = $('.sheet-image', sheet);
+  if (!image) return;
+  sheet.classList.remove('is-failed');
+  sheet.classList.add('is-loading');
+  sheet.removeAttribute('data-error');
+  sheetLoads.delete(image);
+  ensureSheetImage(image, true);
 });
 $('#open-document').addEventListener('click',openFilePicker);
 $('#file-input').addEventListener('change',event=>openFile(event.target.files[0]));

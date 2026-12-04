@@ -1182,3 +1182,56 @@ def test_the_scan_background_is_sampled_not_assumed(engine):
         colour = scan_background(doc[0], fitz.Rect(58, 96, 300, 124))
     # Mid grey, not white: white would leave a bright hole in a dark scan.
     assert all(0.45 < channel < 0.65 for channel in colour), colour
+
+
+def test_a_scanned_page_is_sent_as_jpeg_and_a_text_page_as_png(engine):
+    """The encoder follows the content, because the two cases are opposites.
+
+    A scanned page is a photograph: PNG spends a third of a second and several
+    megabytes on one. A page of text is the other way round — PNG is smaller and
+    lossless. Picking one format for both makes one of them much worse.
+    """
+    scan = engine.load(grey_scan(), 'scan.pdf')['id']
+    data, media = engine.render_view(scan, 0, 1.0)
+    assert media == 'image/jpeg'
+    assert data[:2] == b'\xff\xd8', 'a JPEG starts with SOI'
+
+    typed = engine.blank('Typed.pdf')['id']
+    engine.operation(typed, {'action': 'add_text', 'page': 0, 'rect': [40, 40, 320, 100],
+                             'text': 'Real text on the page', 'size': 16})
+    data, media = engine.render_view(typed, 0, 1.0)
+    assert media == 'image/png'
+    assert data.startswith(b'\x89PNG')
+
+
+def test_asking_for_the_same_page_twice_draws_it_once(engine):
+    """Scrolling back over a page must not render it again.
+
+    Identity, not equality: a second render would produce equal bytes from a
+    different object. The same object is what proves it came from the cache.
+    """
+    ident = engine.load(grey_scan(), 'scan.pdf')['id']
+    first, _ = engine.render_view(ident, 0, 1.0)
+    second, _ = engine.render_view(ident, 0, 1.0)
+    assert first is second
+
+
+def test_an_edit_never_leaves_a_stale_page_image_behind(engine):
+    """The cache is keyed on the revision, so an edit invalidates the page."""
+    ident = engine.blank('Edit.pdf')['id']
+    before, _ = engine.render_view(ident, 0, 1.0)
+    engine.operation(ident, {'action': 'add_text', 'page': 0, 'rect': [40, 40, 320, 100],
+                             'text': 'Something new', 'size': 22})
+    after, _ = engine.render_view(ident, 0, 1.0)
+    assert after is not before
+    assert after != before
+
+
+def test_closing_a_document_releases_its_page_images(engine):
+    """Six open documents cannot hold on to each other's page images."""
+    ident = engine.blank('Gone.pdf')['id']
+    engine.render_view(ident, 0, 1.0)
+    assert any(key[0] == ident for key in engine._renders)
+    engine.close(ident)
+    assert not any(key[0] == ident for key in engine._renders)
+    assert ident not in engine._docs

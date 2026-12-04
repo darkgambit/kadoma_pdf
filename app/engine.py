@@ -50,6 +50,11 @@ MAX_HISTORY_STEPS = 12
 # a waiting request in. A render takes a few tens of milliseconds, so this keeps
 # the window responsive without measurably slowing the job.
 YIELD_EVERY = 0.05
+# Rendered pages are kept so that scrolling back over a page, or asking for the
+# one already on screen, does not re-render it. Renders are serialised on the
+# engine lock and cost up to a second on a scanned page, so a cache is the
+# difference between a page that appears and a page that is waited for.
+RENDER_CACHE_BYTES = 96 * 1024 * 1024
 OFFICE_EXTENSIONS = ('.docx', '.xlsx', '.pptx', '.doc', '.xls', '.ppt', '.odt', '.ods', '.odp')
 # A copy of a 500 MB document is 500 MB; the export ceiling has to allow at
 # least one of those or a large document could be opened and never written out.
@@ -747,6 +752,13 @@ class Engine:
         # moment: `wait` releases the RLock completely and takes it back after.
         self._turn = threading.Condition(self.lock)
         self.documents: OrderedDict[str, DocumentState] = OrderedDict()
+        # Page images, newest last, with the total held in bytes so the ceiling
+        # is memory rather than a page count that a scanned document would blow.
+        self._renders: OrderedDict[tuple, tuple[str, bytes]] = OrderedDict()
+        self._render_bytes = 0
+        # One open MuPDF document per loaded file, kept between renders. See
+        # `_document` for why this is not just an optimisation.
+        self._docs: dict[str, tuple[int, fitz.Document]] = {}
 
     def breather(self):
         """A callable a long job calls once per page, holding the lock.
@@ -826,7 +838,9 @@ class Engine:
                 state.stamp = file_stamp(path)
             self.documents[state.id] = state
             while len(self.documents) > MAX_DOCUMENTS:
-                self.documents.popitem(last=False)
+                oldest, _ = self.documents.popitem(last=False)
+                self._forget_renders(oldest)
+                self._drop_document(oldest)
             return self.meta(state.id)
 
     def blank(self, name='Untitled.pdf') -> dict:
@@ -860,6 +874,8 @@ class Engine:
     def close(self, ident: str):
         with self.lock:
             self.documents.pop(ident, None)
+            self._forget_renders(ident)
+            self._drop_document(ident)
 
     def meta(self, ident: str) -> dict:
         with self.lock:
@@ -906,18 +922,153 @@ class Engine:
             state.meta_cache = result
             return dict(result)
 
+    # ------------------------------------------------------------ page images
+    def _document(self, state: DocumentState) -> fitz.Document:
+        """The open MuPDF document for this state, kept between requests.
+
+        Reopening from bytes for every page image throws away MuPDF's decoded
+        image cache, so a scanned page is decoded again from scratch each time
+        somebody scrolls over it — and decoding it is most of what a page image
+        costs. Measured on a 120-page scan, drawing six pages takes 2.3 s with a
+        reopen per page and 0.7 s from a document held open.
+
+        Safe because every use of the handle happens under `self.lock`, which is
+        also what keeps a single-threaded library single-threaded. The handle is
+        dropped as soon as the revision moves, so it can never outlive the bytes
+        it was opened from.
+        """
+        cached = self._docs.get(state.id)
+        if cached and cached[0] == state.revision:
+            return cached[1]
+        if cached:
+            try:
+                cached[1].close()
+            except Exception:
+                pass
+        doc = fitz.open(stream=state.data, filetype='pdf')
+        if doc.needs_pass and not doc.authenticate(state.password):
+            doc.close()
+            raise PDFError("The document could not be unlocked.", 401, 'password_required')
+        elif doc.metadata.get('encryption'):
+            doc.authenticate(state.password)
+        self._docs[state.id] = (state.revision, doc)
+        return doc
+
+    def _drop_document(self, ident: str):
+        cached = self._docs.pop(ident, None)
+        if cached:
+            try:
+                cached[1].close()
+            except Exception:
+                pass
+
+    def _render_cached(self, state: DocumentState, page_index: int, scale: float,
+                       adaptive: bool) -> tuple[str, bytes]:
+        """The bytes for one page image, from memory when they are already there.
+
+        The key carries the revision, so an edit makes every page of that
+        document miss without anybody having to remember to clear anything. The
+        same page is asked for repeatedly — once when it scrolls into view, once
+        when it becomes the page being edited, again on the way back up — and
+        each of those used to be a fresh render under the engine lock.
+        """
+        key = (state.id, state.revision, page_index, round(scale, 2), adaptive)
+        hit = self._renders.get(key)
+        if hit is not None:
+            self._renders.move_to_end(key)
+            return hit
+        doc = self._document(state)
+        page = page_at(doc, page_index)
+        if page.rect.width * page.rect.height * scale * scale > 20_000_000:
+            scale = math.sqrt(20_000_000 / (page.rect.width * page.rect.height))
+        pixmap = page.get_pixmap(matrix=fitz.Matrix(scale, scale), alpha=False, annots=True)
+        # A page that is one big raster — a scan, a photographed form — is
+        # photographic data. PNG stores that at five megabytes a page and spends
+        # a third of a second doing it; JPEG stores the same pixels in a fifth
+        # of the bytes. A page of text is the opposite: PNG is both smaller and
+        # lossless there. So the encoder follows the content, not a setting.
+        photographic = adaptive and self._photographic(page)
+        result = self._encode(pixmap, photographic)
+        self._remember(key, result)
+        return result
+
+    @staticmethod
+    def _encode(pixmap, photographic: bool) -> tuple[str, bytes]:
+        """Encode a page image, with Pillow rather than MuPDF's own writer.
+
+        MuPDF's JPEG encoder takes 565 ms on a scanned page that Pillow does in
+        32 ms, and writes a file twice the size for it. Pillow is already a
+        dependency for the image tools, so the faster encoder is the free one.
+        """
+        # frombytes is several times quicker than pil_image, and is only correct
+        # when the rows are packed the way Pillow expects them to be.
+        if pixmap.n == 3 and pixmap.stride == pixmap.width * 3:
+            image = Image.frombytes('RGB', (pixmap.width, pixmap.height), pixmap.samples)
+        else:
+            image = pixmap.pil_image().convert('RGB')
+        out = io.BytesIO()
+        if photographic:
+            image.save(out, 'JPEG', quality=85, subsampling=2)
+            return 'image/jpeg', out.getvalue()
+        image.save(out, 'PNG')
+        return 'image/png', out.getvalue()
+
+    @staticmethod
+    def _photographic(page: fitz.Page) -> bool:
+        """Whether this page is a picture of a page rather than a page of text.
+
+        Deliberately conservative: anything unexpected answers False, which
+        keeps the lossless encoder. Rendering somebody's document lossily when
+        it did not need to be is a much worse outcome than sending more bytes.
+        """
+        try:
+            area = abs(page.rect)
+            if area <= 0:
+                return False
+            covered = 0.0
+            for info in page.get_image_info():
+                covered += abs(fitz.Rect(info['bbox']) & page.rect)
+            if covered / area < .6:
+                return False
+            return len((page.get_text('text') or '').strip()) < 200
+        except Exception:
+            return False
+
+    def _remember(self, key: tuple, value: tuple[str, bytes]):
+        """Store a page image, dropping the least recently used to stay in budget."""
+        mime, data = value
+        previous = self._renders.pop(key, None)
+        if previous is not None:
+            self._render_bytes -= len(previous[1])
+        self._renders[key] = value
+        self._render_bytes += len(data)
+        while self._render_bytes > RENDER_CACHE_BYTES and len(self._renders) > 1:
+            _, (_, old) = self._renders.popitem(last=False)
+            self._render_bytes -= len(old)
+
+    def _forget_renders(self, ident: str):
+        for key in [k for k in self._renders if k[0] == ident]:
+            self._render_bytes -= len(self._renders.pop(key)[1])
+
     def render(self, ident: str, page_index: int, scale: float = 1.35) -> bytes:
         # 3.2 matches the interface's own ceiling (a 300% zoom on a 125% display).
         # At 3.0 the client could ask for 3.2 and get a 422, leaving every page
         # blank on high-DPI screens. The pixel cap below still bounds memory.
         scale = number(scale, .08, 3.2, 'Render scale')
         with self.lock:
-            state = self.get(ident)
-            with self.opened(state) as doc:
-                page = page_at(doc, page_index)
-                if page.rect.width * page.rect.height * scale * scale > 20_000_000:
-                    scale = math.sqrt(20_000_000 / (page.rect.width * page.rect.height))
-                return page.get_pixmap(matrix=fitz.Matrix(scale, scale), alpha=False, annots=True).tobytes('png')
+            return self._render_cached(self.get(ident), page_index, scale, False)[1]
+
+    def render_view(self, ident: str, page_index: int, scale: float = 1.35) -> tuple[bytes, str]:
+        """The image the scrolling stack shows, with the media type it is in.
+
+        Separate from `render` because the stack is the one caller that wants
+        the cheaper encoder for photographic pages; `render` keeps answering in
+        PNG so anything holding a page image keeps getting what it expects.
+        """
+        scale = number(scale, .08, 3.2, 'Render scale')
+        with self.lock:
+            mime, data = self._render_cached(self.get(ident), page_index, scale, True)
+            return data, mime
 
     def content(self, ident: str, page_index: int) -> dict:
         with self.lock:
@@ -1048,6 +1199,7 @@ class Engine:
         state.revision += 1
         state.modified = True
         state.meta_cache = None
+        self._forget_renders(state.id)
 
     def history(self, ident: str, action: str) -> dict:
         with self.lock:
@@ -1059,6 +1211,7 @@ class Engine:
             state.data, state.modified = source.pop()
             state.revision += 1
             state.meta_cache = None
+            self._forget_renders(state.id)
             return self.meta(ident)
 
     # ------------------------------------------------------ page furniture

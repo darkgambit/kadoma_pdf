@@ -467,8 +467,18 @@
 .page-sheet.current{box-shadow:0 3px 5px #34304508,0 16px 40px #34304514}
 .page-sheet .sheet-image{width:100%;height:auto;display:block;pointer-events:none;background:#fff}
 [data-theme="dark"] .page-sheet{box-shadow:0 3px 6px #05060a55,0 14px 40px #05060a66}
-/* A page that has not been fetched yet is a blank sheet, not a broken image. */
+/* A page that has not been fetched yet is a blank sheet, not a broken image —
+   but a blank sheet is also what an empty page looks like, so it has to say
+   which one it is. The shimmer and the page number are that difference. */
 .page-sheet .sheet-image:not([src]){visibility:hidden}
+.page-sheet.is-loading{overflow:hidden}
+.page-sheet.is-loading::before{content:'';position:absolute;inset:0;background:linear-gradient(110deg,#efebf6 0%,#faf8fd 45%,#efebf6 75%);background-size:200% 100%;animation:shimmer 1.6s linear infinite}
+.page-sheet.is-loading::after{content:'Page ' attr(data-label);position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);font-size:11px;font-weight:560;letter-spacing:.3px;color:#b6abc6;white-space:nowrap}
+.page-sheet.is-failed{cursor:pointer}
+.page-sheet.is-failed::after{content:attr(data-error);position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);font-size:11px;font-weight:560;color:#b4737f;background:#fdf3f5;border:1px solid #f0dae0;border-radius:6px;padding:7px 12px;white-space:nowrap;max-width:88%;text-align:center}
+[data-theme="dark"] .page-sheet.is-loading::before{background:linear-gradient(110deg,#20222d 0%,#2a2c39 45%,#20222d 75%);background-size:200% 100%}
+[data-theme="dark"] .page-sheet.is-loading::after{color:#5c5e70}
+[data-theme="dark"] .page-sheet.is-failed::after{color:#e0919d;background:#2a2028;border-color:#463039}
 
 /* Document tabs. Only shown when more than one document is open — a single tab
    is a label the document bar already carries. */

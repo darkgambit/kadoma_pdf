@@ -4,6 +4,7 @@ from __future__ import annotations
 import hmac
 import json
 import logging
+import re
 import threading
 from pathlib import Path
 from urllib.parse import quote, urlsplit
@@ -18,6 +19,8 @@ from .engine import (Engine, MAX_SPLIT_FILES, MAX_UPLOAD, PDFError,
                      capabilities, safe_name)
 
 BASE = Path(__file__).resolve().parent
+# The one API response that may be cached by the browser: see the render route.
+_PAGE_IMAGE = re.compile(r'^/api/documents/[^/]+/pages/\d+/render$')
 engine = Engine()
 app = FastAPI(title='KADOMA PDF local engine', docs_url=None, redoc_url=None, openapi_url=None)
 app.state.token = None  # Set to a random capability token by desktop.py.
@@ -65,7 +68,11 @@ async def local_security(request: Request, call_next):
     script_policy = "'self' 'unsafe-eval'" if app.state.desktop else "'self'"
     response.headers['Content-Security-Policy'] = f"default-src 'self'; script-src {script_policy}; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'self'"
     if request.url.path.startswith('/api/'):
-        response.headers['Cache-Control'] = 'no-store'
+        # Everything else is live state that must never be replayed from a
+        # cache. Page images are the exception: the route sets its own policy
+        # because the URL already pins the revision.
+        if not _PAGE_IMAGE.match(request.url.path):
+            response.headers['Cache-Control'] = 'no-store'
     return response
 
 
@@ -306,7 +313,12 @@ def close(ident: str):
 
 @app.get('/api/documents/{ident}/pages/{page}/render')
 def render(ident: str, page: int, scale: float = 1.35, revision: int = 0):
-    return Response(engine.render(ident, page, scale), media_type='image/png')
+    data, media_type = engine.render_view(ident, page, scale)
+    # A page image is a pure function of the document revision and the scale,
+    # and the caller puts both in the URL. Letting the browser keep it means
+    # scrolling back over a page is free instead of another render.
+    return Response(data, media_type=media_type,
+                    headers={'Cache-Control': 'private, max-age=3600, immutable'})
 
 
 @app.get('/api/documents/{ident}/pages/{page}/content')

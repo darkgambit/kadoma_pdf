@@ -32,7 +32,14 @@ def test_health_static_fonts_and_demo(client):
     assert document['pageCount'] == 4
     response = client.get(f'/api/documents/{ident}/pages/0/render?scale=.2')
     assert response.status_code == 200 and response.content.startswith(b'\x89PNG')
-    assert response.headers['cache-control'] == 'no-store'
+    # A page image is the one API response the browser may keep: it is a pure
+    # function of the revision and the scale, and both are in the URL. Without
+    # this every scroll back over a page is another render.
+    assert 'private' in response.headers['cache-control']
+    assert 'no-store' not in response.headers['cache-control']
+    # Everything else stays uncacheable, which is the part that must not slip.
+    assert client.get(f'/api/documents/{ident}').headers['cache-control'] == 'no-store'
+    assert client.get(f'/api/documents/{ident}/pages/0/content').headers['cache-control'] == 'no-store'
     assert client.get(f'/api/documents/{ident}/pages/0/content').json()['spans']
 
 
