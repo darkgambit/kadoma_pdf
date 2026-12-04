@@ -57,7 +57,7 @@ def footer(canvas,doc):
     canvas.setFillColor(INK);canvas.setFont('Helvetica-Bold',12);canvas.drawString(77,801,'KADOMA PDF')
     canvas.setFillColor(MUTED);canvas.setFont('Helvetica',8);canvas.drawRightString(547,803,'KADOMA PDF / GETTING STARTED')
     canvas.setStrokeColor(LINE);canvas.line(48,783,547,783);canvas.line(48,43,547,43)
-    canvas.setFont('Helvetica',7);canvas.drawString(48,28,'Version 0.29.8  |  Source + native build kit  |  3 December 2026')
+    canvas.setFont('Helvetica',7);canvas.drawString(48,28,'Version 0.29.9  |  Source + native build kit  |  4 December 2026')
     canvas.drawRightString(547,28,f'{doc.page:02}')
     canvas.restoreState()
 
@@ -67,6 +67,9 @@ story += [p('YOUR NEW PDF WORKSPACE','PDLabel'),p('Your PDFs.<br/>Your workspace
           p('KADOMA PDF is an offline-first PDF editor built around the everyday work of editing, organizing, reviewing, and exporting documents.')]
 story += [card('What is included in this delivery?',
                'A working application source tree, live development preview, test suite, and separate Windows / Mac build recipes. <b>A Windows x64 build was produced and launch-verified on this machine:</b> a one-file <b>KADOMA.exe</b> that runs with no companion folder, and a portable ZIP. <b>No Windows installer and no macOS APP/DMG were built here.</b> Mac builds and all native release QA must run on the appropriate operating systems.'),Spacer(1,18)]
+story += [card('New in version 0.29.9',
+               '<b>Long documents stop going blank when you scroll.</b> Jumping to the end of a large scanned PDF used to show empty white pages for several seconds: every page image was re-decoded from scratch, nothing was cached, and the page you were looking at was fetched last, behind every page you had scrolled past. On a 120-page scan the last page is now readable in 0.83 s instead of 2.55 s, and six pages cost 6.7 MB instead of 31.6 MB. <b>A page that has not arrived says so.</b> It shows "Page 42" on a shimmer instead of an empty white sheet, a failed page retries three times and can be clicked to try again, and a page already on screen is no longer dimmed as the scroll position moves onto it. Scanned pages are sent as JPEG, which is five times smaller than the PNG they used to be; pages of text stay PNG, which is smaller and lossless for them.'),
+          Spacer(1,12)]
 story += [card('New in version 0.29.8',
                '<b>Text is editable with one click.</b> Click any line in a PDF and type straight over it from the reading view: the old first click did nothing unless you had found the Edit tool first. The box on the page now carries the font controls — Sans, Serif or Mono, the size in points, Bold and Italic toggles and a colour picker — with the same controls in the tools panel. <b>A change to the size or style alone is now saved to the PDF.</b> Previously Apply ignored it when the wording was unchanged. The original weight and slant are read from the PDF, so a bold heading opens with Bold already pressed. A permission-locked PDF now says why it cannot be edited instead of swallowing the click.'),
           Spacer(1,12)]

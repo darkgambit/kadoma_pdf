@@ -1,6 +1,6 @@
 # Installing KADOMA PDF
 
-**Version 0.29.8 · Free · Offline · Windows x64 ready-to-run**
+**Version 0.29.9 · Free · Offline · Windows x64 ready-to-run**
 
 KADOMA PDF does not need an installer, an account, or administrator rights. Download it, run it, and open a PDF.
 
@@ -8,9 +8,9 @@ KADOMA PDF does not need an installer, an account, or administrator rights. Down
 
 1. Go to **https://github.com/darkgambit/kadoma_pdf/releases/latest**.
 2. Download one of these:
-   - `KADOMA-PDF-0.29.8-Windows-x64-standalone.exe` — one file, about 52 MB. Put it on your Desktop or in Downloads. No installation at all.
-   - `KADOMA-PDF-0.29.8-Windows-x64-Setup.exe` — the traditional installer (about 38 MB). It installs **for your user only** in `%LOCALAPPDATA%\Programs\KADOMA PDF`, adds a Start menu shortcut, and offers a desktop icon. No administrator rights are needed.
-   - `KADOMA-PDF-0.29.8-Windows-x64-portable.zip` — right-click → **Extract All**, open the `KADOMA` folder, then run `KADOMA.exe`.
+   - `KADOMA-PDF-0.29.9-Windows-x64-standalone.exe` — one file, about 52 MB. Put it on your Desktop or in Downloads. No installation at all.
+   - `KADOMA-PDF-0.29.9-Windows-x64-Setup.exe` — the traditional installer (about 38 MB). It installs **for your user only** in `%LOCALAPPDATA%\Programs\KADOMA PDF`, adds a Start menu shortcut, and offers a desktop icon. No administrator rights are needed.
+   - `KADOMA-PDF-0.29.9-Windows-x64-portable.zip` — right-click → **Extract All**, open the `KADOMA` folder, then run `KADOMA.exe`.
 3. Double-click the file. If Windows says **"Windows protected your PC"**, click **More info → Run anyway**. The build is not code-signed; check the hash first if you prefer (below). After running Setup.exe, launch KADOMA PDF from the Start menu.
 4. Open a PDF with **File → Open**, or drag a PDF onto the window.
 
@@ -25,7 +25,7 @@ Optional, from inside the app:
 The published hashes are in [`SHA256SUMS.txt`](SHA256SUMS.txt) in this repository. In PowerShell, from the folder containing the EXE:
 
 ```powershell
-Get-FileHash .\KADOMA-PDF-0.29.8-Windows-x64-standalone.exe -Algorithm SHA256
+Get-FileHash .\KADOMA-PDF-0.29.9-Windows-x64-standalone.exe -Algorithm SHA256
 ```
 
 The `Hash` value must match the line for that filename in `SHA256SUMS.txt`. `certutil -hashfile <file> SHA256` works too.

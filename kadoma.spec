@@ -8,6 +8,13 @@ ROOT = Path(SPECPATH)
 IS_MAC = sys.platform == 'darwin'
 IS_WIN = sys.platform == 'win32'
 
+# The bundle version is read from the package rather than typed here: a version
+# written in two places disagrees with itself eventually, and a macOS bundle
+# reporting the wrong version is the kind of thing nobody notices until it is
+# installed on somebody else's machine.
+sys.path.insert(0, str(ROOT))
+from app import __version__ as APP_VERSION
+
 # KADOMA_BUILD_MODE=onefile produces ONE stand-alone executable that can be
 # copied anywhere on its own. The default folder build starts faster and is the
 # documented portable layout. Neither is a cross-build: both run natively.
@@ -62,7 +69,7 @@ ICON = str(ROOT / 'assets' / ('KADOMA.icns' if IS_MAC else 'KADOMA.ico'))
 MAC_INFO = {
     'CFBundleName': 'KADOMA PDF',
     'CFBundleDisplayName': 'KADOMA PDF',
-    'CFBundleShortVersionString': '0.29.8',
+    'CFBundleShortVersionString': APP_VERSION,
     'CFBundleVersion': '1',
     'NSHighResolutionCapable': True,
     'NSAppTransportSecurity': {'NSAllowsLocalNetworking': True},

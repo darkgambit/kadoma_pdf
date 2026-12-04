@@ -2,7 +2,7 @@
 
 **A free, offline-first PDF workspace for Windows — edit text directly on the page, fill forms, combine and reorganise files, and print, without sending your documents anywhere.**
 
-Current release: **0.29.8** · License: **GNU AGPL-3.0-or-later** · No account, no subscription, no telemetry.
+Current release: **0.29.9** · License: **GNU AGPL-3.0-or-later** · No account, no subscription, no telemetry.
 
 > KADOMA PDF is an independent application. It is not Adobe Acrobat and does not reproduce Acrobat's interface or feature set.
 
@@ -14,10 +14,10 @@ Go to **[Releases](https://github.com/darkgambit/kadoma_pdf/releases)** and take
 
 | Asset | What it is |
 |---|---|
-| `KADOMA-PDF-0.29.8-Windows-x64-standalone.exe` | Single file. Copy it anywhere and run it. |
-| `KADOMA-PDF-0.29.8-Windows-x64-Setup.exe` | Traditional installer: per-user install, Start menu shortcut, optional desktop icon, uninstall via Settings. |
-| `KADOMA-PDF-0.29.8-Windows-x64-portable.zip` | Folder build; starts faster and is easy to unpack on a USB drive. |
-| `KADOMA-PDF-0.29.8-source.zip` | Complete source and tests. |
+| `KADOMA-PDF-0.29.9-Windows-x64-standalone.exe` | Single file. Copy it anywhere and run it. |
+| `KADOMA-PDF-0.29.9-Windows-x64-Setup.exe` | Traditional installer: per-user install, Start menu shortcut, optional desktop icon, uninstall via Settings. |
+| `KADOMA-PDF-0.29.9-Windows-x64-portable.zip` | Folder build; starts faster and is easy to unpack on a USB drive. |
+| `KADOMA-PDF-0.29.9-source.zip` | Complete source and tests. |
 | `KADOMA-PDF-Getting-Started.pdf` | Printed guide. |
 
 Windows may show a SmartScreen warning because the executables are not code-signed. The builds are reproducible from the source here; SHA-256 hashes for all five files are in [`SHA256SUMS.txt`](SHA256SUMS.txt).
