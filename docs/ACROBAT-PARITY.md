@@ -21,6 +21,8 @@ public, and every tool here is written from scratch against PyMuPDF.
 | **Bookmarks** | **Yes** | List, add, remove, clear, and generate from the document's own headings. |
 | **Attachments** | **Yes** | Add, list, extract and remove files embedded in the PDF. |
 | **Compress / reduce size** | **Yes** | Image downsampling and re-encoding, font subsetting, object cleanup. |
+| **Comment (markup)** | **Yes** | Sticky notes, highlight, underline, strikethrough, squiggly, text boxes, freehand drawing, boxes, ovals, lines and arrows. Text markup snaps to the words. |
+| **Comment list, replies, status** | **Yes** | Every comment in one list with replies, Accepted/Rejected/Cancelled/Completed status, filters by status or author, jump-to and delete. Written the way Acrobat writes them, so threads survive the round trip. |
 | **Stamps** | **Yes** | Approved, Reviewed, Draft, Confidential, Final, For Public Release, Void — or your own text, placed where you click, with an optional date. |
 | **Links** | **Yes** | Drag a box, then point it at a web address or another page in the document. Listed per page, removable one at a time. |
 | **Page size (resize)** | **Yes** | A3 to Tabloid or a custom size in mm/pt/in, with the content scaled to fit — including form fields, comments and links. |

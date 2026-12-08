@@ -34,7 +34,7 @@ from typing import Any
 import pymupdf as fitz
 from PIL import Image, ImageOps
 
-from . import ai, form_builder, form_prep, rtl
+from . import ai, form_builder, form_prep, markup, rtl
 
 MAX_UPLOAD = 500 * 1024 * 1024
 MAX_PAGES = 500
@@ -600,10 +600,10 @@ def text_pdf(text: str, title: str) -> bytes:
     # MuPDF's HTML layout supports Unicode shaping, using local built-in fonts.
     if len(text) > 1_000_000:
         raise PDFError("Text/HTML files are limited to one million characters.")
-    markup = '<h1>' + html.escape(Path(title).stem) + '</h1>'
-    markup += ''.join('<p>' + html.escape(line) + '</p>'
+    body_html = '<h1>' + html.escape(Path(title).stem) + '</h1>'
+    body_html += ''.join('<p>' + html.escape(line) + '</p>'
                       for line in text.splitlines() if line.strip())
-    story = fitz.Story(markup, user_css='body {font-family:sans-serif;font-size:11pt;} p {margin:0 0 8pt;} h1 {font-size:22pt;}')
+    story = fitz.Story(body_html, user_css='body {font-family:sans-serif;font-size:11pt;} p {margin:0 0 8pt;} h1 {font-size:22pt;}')
     out = io.BytesIO()
     writer = fitz.DocumentWriter(out)
     page_rect = fitz.Rect(0, 0, 595, 842)
@@ -1145,7 +1145,11 @@ class Engine:
                 annotations = []
                 for annot in page.annots() or []:
                     annotations.append({'xref': annot.xref, 'type': annot.type[1], 'content': annot.info.get('content') or '',
-                                        'author': annot.info.get('title') or 'Me', 'rect': bounds(annot.rect, page)})
+                                        'author': annot.info.get('title') or 'Me', 'rect': bounds(annot.rect, page),
+                                        'subject': annot.info.get('subject') or annot.type[1],
+                                        # A reply or status entry belongs to its parent's
+                                        # thread, not to the page as a mark of its own.
+                                        'parent': annot.irt_xref or None})
                 return {'spans': spans[:10000], 'runs': editable[:4000], 'images': pictures,
                         'widgets': widgets, 'annotations': annotations}
 
@@ -1258,6 +1262,35 @@ class Engine:
                 self.commit(state, doc)
                 return {**self.meta(ident), 'result': result}
 
+    # ------------------------------------------------------------- markup
+    # Review markup and comment threads. Each is one undoable edit that needs
+    # the annotate permission, the same as a highlight or a comment.
+    PAGE_MARKUP = {'text_markup': markup.add_text_markup, 'ink': markup.add_ink,
+                   'shape': markup.add_shape, 'textbox': markup.add_textbox}
+    THREAD_MARKUP = {'reply': markup.reply, 'set_status': markup.set_status,
+                     'edit_annotation': markup.edit, 'delete_comment': markup.delete}
+    MARKUP = tuple(PAGE_MARKUP) + tuple(THREAD_MARKUP)
+
+    def markup_tool(self, ident: str, payload: dict) -> dict:
+        action = payload.get('action')
+        with self.lock:
+            state = self.get(ident)
+            with self.opened(state) as doc:
+                self.permission(state, doc, fitz.PDF_PERM_ANNOTATE)
+                if action in self.PAGE_MARKUP:
+                    result = self.PAGE_MARKUP[action](page_at(doc, payload.get('page')), payload)
+                else:
+                    result = self.THREAD_MARKUP[action](doc, payload)
+                self.commit(state, doc)
+                return {**self.meta(ident), 'result': result}
+
+    def comments(self, ident: str) -> dict:
+        """Every comment thread in the document. Reading only."""
+        with self.lock:
+            state = self.get(ident)
+            with self.opened(state) as doc:
+                return markup.list_comments(doc)
+
     def compare_documents(self, ident: str, other: str, options: dict | None = None) -> dict:
         """Compare two open documents. Reading only: nothing is edited."""
         if not isinstance(other, str) or not other:
@@ -1274,6 +1307,8 @@ class Engine:
             return self.history(ident, action)
         if action in self.FURNITURE:
             return self.document_tool(ident, payload)
+        if action in self.MARKUP:
+            return self.markup_tool(ident, payload)
         preview_only = False
         extra: dict = {}
         with self.lock:
@@ -1583,9 +1618,9 @@ class Engine:
                                 else:
                                     rect.x1 = min(page.mediabox.width, rect.x1 + size * .45)
                         if text.strip():
-                            markup, css, archive = text_layout(text, size, family, text_color, rtl_text,
+                            html_box, css, archive = text_layout(text, size, family, text_color, rtl_text,
                                                                bold=bold, italic=italic)
-                            spare, scale = page.insert_htmlbox(rect, markup, css=css, archive=archive,
+                            spare, scale = page.insert_htmlbox(rect, html_box, css=css, archive=archive,
                                                               rotate=rotation, scale_low=.55)
                             if spare < 0:
                                 raise PDFError("This text does not fit. Enlarge the area or reduce the font size.")
@@ -1603,7 +1638,7 @@ class Engine:
                         y = number(payload.get('y'), 0, page.rect.height, 'Vertical position')
                         point = fitz.Point(x, y) * page.derotation_matrix
                         annot = page.add_text_annot(point, text, icon='Comment')
-                        annot.set_info(title='Me', subject='KADOMA comment')
+                        annot.set_info(title=markup.author(payload), subject='KADOMA comment')
                         annot.set_colors(stroke=color('#7162da'))
                         annot.update()
                     elif action == 'delete_annotation':

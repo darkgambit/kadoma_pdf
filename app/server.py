@@ -326,6 +326,11 @@ def content(ident: str, page: int):
     return engine.content(ident, page)
 
 
+@app.get('/api/documents/{ident}/comments')
+def comments(ident: str):
+    return engine.comments(ident)
+
+
 @app.get('/api/documents/{ident}/search')
 def search(ident: str, q: str = ''):
     return {'matches': engine.search(ident, q)}
