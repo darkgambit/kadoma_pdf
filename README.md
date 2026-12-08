@@ -28,6 +28,7 @@ Ready-made binaries are **Windows x64 only**. macOS and other platforms can be b
 
 - **Edit text in place** — click any line and type over it. The floating box on the page has Sans / Serif / Mono, size in points, **Bold**, **Italic** and colour; the tools panel has the same controls. Style-only changes are written into the PDF. Enter applies, Esc cancels, clearing the box deletes the line.
 - **Add text and images**, stamps, links, dates, headers and footers, page numbers and Bates numbering, watermarks, attachments and bookmarks.
+- **Review and comment** — sticky notes, highlight, underline, strikethrough, text boxes, freehand drawing, shapes and arrows, with a comments list that holds replies and review status. Everything is a standard PDF annotation, so other readers show it.
 - **Fill and prepare forms** — Scans a document for likely fields and creates real AcroForm widgets; Fill & Sign works in the app and in other readers.
 - **Combine, split, organize** — merge PDFs, images, text/HTML and optionally Office files; choose page ranges, reorder, insert or append; rotate, extract, duplicate, crop and delete pages.
 - **Right-click from File Explorer** — Combine or Print selected PDFs from Windows Explorer.

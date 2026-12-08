@@ -57,6 +57,11 @@ const state = {
   // is the sticky reveal you get by clicking the rail tab, as opposed to the
   // reveal that lasts only while the pointer or focus is on the rail.
   inspectorPinned: true, inspectorPeek: false,
+  // Review markup. Colours, widths and the reviewer's name last for the
+  // session, like the rest of the workspace; nothing is written to disk.
+  markup: {colors: {}, width: 2, fill: false, fillColor: '#fff3b0', size: 12, author: '',
+           threads: null, loadedFor: '', loading: false, filter: 'all', focus: null,
+           strokes: [], inkTimer: null, replyOpen: null},
   // The documents the engine is holding open. Several stay open at once, which
   // is what lets the merge window combine one into another without either being
   // read from disk again.
@@ -629,6 +634,20 @@ function renderToolbar() {
       toolButton('highlight', 'Highlight', 'highlight', {disabled:!d.canAnnotate, title:'Highlight an area (H)'}) +
       toolButton('comment', 'Comment', 'comment', {disabled:!d.canAnnotate, title:'Place a comment (C)'}) +
       toolButton('signature', 'Sign', 'signature', {disabled:!d.canEdit, title:'Add a typed or drawn visual signature'});
+  } else if (state.view === 'comment') {
+    const off = !d.canAnnotate;
+    html = toolButton('view', 'View', 'eye', {title:'Reading view — nothing is armed'}) +
+      toolButton('comment', 'Note', 'comment', {disabled:off, title:'Click to pin a sticky note'}) +
+      toolButton('highlight', 'Highlight', 'highlight', {disabled:off, title:'Drag across words to highlight them'}) +
+      toolButton('underline', 'Underline', 'underline', {disabled:off, title:'Drag across words to underline them'}) +
+      toolButton('strikeout', 'Strike', 'strike', {disabled:off, title:'Drag across words to strike them through'}) +
+      toolButton('squiggly', 'Squiggle', 'squiggly', {disabled:off, title:'Drag across words to add a squiggly underline'}) +
+      toolButton('textbox', 'Text box', 'textbox', {disabled:off, title:'Drag a box, then type a note that shows on the page'}) +
+      toolButton('ink', 'Draw', 'pen', {disabled:off, title:'Draw freehand; it is saved a moment after you lift the pen'}) +
+      toolButton('rectangle', 'Box', 'square', {disabled:off, title:'Drag to draw a rectangle'}) +
+      toolButton('ellipse', 'Oval', 'ellipse', {disabled:off, title:'Drag to draw an ellipse'}) +
+      toolButton('line', 'Line', 'line', {disabled:off, title:'Drag to draw a line'}) +
+      toolButton('arrow', 'Arrow', 'arrow', {disabled:off, title:'Drag to draw an arrow'});
   } else if (state.view === 'pages') {
     const noSelection = !state.selectedPages.size || !d.canAssemble;
     html = actionButton('select-all', 'Select all', 'pages') +
@@ -823,7 +842,7 @@ function setView(view) {
     if (active) button.setAttribute('aria-current', 'page'); else button.removeAttribute('aria-current');
   });
   if (home) { renderHome(); return; }
-  const defaultTools = {edit:'view', pages:'select', document:'select', convert:'select', forms:'fill', protect:'secure', ocr:'select'};
+  const defaultTools = {edit:'view', comment:'view', pages:'select', document:'select', convert:'select', forms:'fill', protect:'secure', ocr:'select'};
   state.tool = defaultTools[view] || 'select';
   if (view === 'edit' && (!state.doc.canEdit || !state.doc.canCopy)) state.tool = 'view';
   if (view === 'pages' && !state.selectedPages.size) state.selectedPages = new Set([state.page]);
@@ -839,6 +858,7 @@ function setView(view) {
 
 function chooseTool(tool) {
   if (!state.doc) return;
+  flushInk();
   clearSearch();
   closeInlineEdit();
   if (tool === 'signature') { showSignatureDialog(); return; }
@@ -864,6 +884,8 @@ function chooseTool(tool) {
 }
 
 async function setPage(page) {
+  // A drawing belongs to the page it was drawn on, so it is saved before leaving.
+  if (state.markup.strokes.length && page !== state.page) flushInk();
   if (!state.doc || !Number.isInteger(page) || page < 0 || page >= state.doc.pageCount) return;
   closeInlineEdit();
   state.page = page;
@@ -1481,7 +1503,7 @@ function renderOverlay() {
   // On a page with no text layer the text tool draws a box instead of
   // clicking a line, so it gets the drawing cursor rather than the I-beam.
   const scanDrag = state.tool === 'edit' && pageHasNoText();
-  overlay.className = 'page-overlay' + (drawTools.includes(state.tool) || scanDrag ? ' draw-cursor' : state.tool === 'edit' ? ' edit-cursor' : state.tool === 'comment' ? ' comment-cursor' : '');
+  overlay.className = 'page-overlay' + (drawTools.includes(state.tool) || MARKUP_TOOLS.includes(state.tool) || scanDrag ? ' draw-cursor' : state.tool === 'edit' ? ' edit-cursor' : state.tool === 'comment' ? ' comment-cursor' : '');
   let html = '';
   const content = state.content || {spans:[],runs:[],images:[],widgets:[],annotations:[]};
   if (state.tool === 'edit') {
@@ -1501,6 +1523,8 @@ function renderOverlay() {
     const passive = state.tool !== 'fill';
     html += content.widgets.map((widget,i) => `<button class="widget-hit${passive ? ' passive' : ''}" style="${overlayPosition(widget.rect)}" data-widget="${i}" aria-label="Fill ${escapeHTML(widget.label)}" title="Fill ${escapeHTML(widget.label)}"></button>`).join('');
   }
+  const focus = state.markup.focus;
+  if (focus && focus.page === state.page && state.view === 'comment') html += `<span class="comment-focus" style="${overlayPosition(focus.rect)}"></span>`;
   html += state.searchMatches.map((match,i) => match.page === state.page ? `<span class="search-highlight${i === state.searchIndex ? ' current' : ''}" style="${overlayPosition(match.rect)}"></span>` : '').join('');
   overlay.innerHTML = html;
   updateScanBanner();
@@ -1539,7 +1563,7 @@ function renderOverlay() {
     $('#selection-box').style.cssText = overlayPosition(state.selection.rect);
     $('#selection-box').className = 'selection-box' + (state.tool === 'redact' ? ' redaction' : '');
   }
-  const hints = {view:'Click any text to edit it — or choose a tool for more changes',select:'Click text to edit it, or select an embedded image',edit:'Click any text on the page, then type directly over it',text:'Drag on the page to create a text area',image:'Drag an area on the page to place your image',signature:'Drag an area on the page to place your signature',highlight:'Drag over the content you want to highlight',comment:'Click on the page to place a comment',redact:'Drag over sensitive content, then apply redaction',fill:'Click a form field, then complete it in the panel',date:'Click on the page to place the date you chose',stamp:'Click on the page where the stamp should go',link:'Drag a box on the page to make it a link',secure:'Export an encrypted copy with your own passwords'};
+  const hints = {view:'Click any text to edit it — or choose a tool for more changes',select:'Click text to edit it, or select an embedded image',edit:'Click any text on the page, then type directly over it',text:'Drag on the page to create a text area',image:'Drag an area on the page to place your image',signature:'Drag an area on the page to place your signature',highlight:'Drag over the content you want to highlight',comment:'Click on the page to place a comment',redact:'Drag over sensitive content, then apply redaction',fill:'Click a form field, then complete it in the panel',date:'Click on the page to place the date you chose',stamp:'Click on the page where the stamp should go',link:'Drag a box on the page to make it a link',underline:'Drag across the words to underline',strikeout:'Drag across the words to strike through',squiggly:'Drag across the words to squiggle',textbox:'Drag a box for your note',ink:'Draw on the page — it is saved when you pause',rectangle:'Drag to draw a box',ellipse:'Drag to draw an oval',line:'Drag from start to end',arrow:'Drag from the tail to the point',secure:'Export an encrypted copy with your own passwords'};
   $('#tool-hint').textContent = state.tool === 'edit' && pageHasNoText()
     ? 'This page is a scan — drag over the words you want to replace'
     : state.tool.startsWith('field-') ? 'Drag an area on the page to create a form field'
@@ -2188,6 +2212,10 @@ function renderInspector() {
   } else if (state.view === 'document') {
     heading = inspectorHeader('The page furniture.', 'Headers, watermarks, numbers, bookmarks, attachments and file size.', 'layers', 'DOCUMENT TOOLS');
     body = renderDocumentTools();
+  } else if (state.view === 'comment') {
+    const panel = markupPanel();
+    heading = panel.heading;
+    body = panel.body;
   } else if (state.tool === 'stamp' && state.pendingStamp) {
     heading = inspectorHeader('Mark the document.', 'One click puts the stamp where you click.', 'shield', 'STAMP READY');
     body = `<div class="tool-callout">${icon('shield')}<h3>${escapeHTML(state.pendingStamp.text)}</h3><p>Click on the page to place it. The stamp is drawn into the page, in the colour you chose${state.pendingStamp.date ? ', with today’s date underneath' : ''}.</p></div><button class="button secondary full" id="stamp-change">${icon('shield')}Choose another stamp</button><button class="button ghost full" id="stamp-stop">Stop stamping</button>`;
@@ -2219,7 +2247,8 @@ function renderInspector() {
   bindInspector();
 }
 function annotationList() {
-  const annotations = state.content?.annotations || [];
+  // Replies and status entries are part of a thread; the Comment view lists them.
+  const annotations = (state.content?.annotations || []).filter(a => !a.parent);
   return annotations.length ? `<div class="annotation-list">${annotations.map(a => `<div class="annotation-card"><span class="annotation-title">${icon(a.type === 'Highlight' ? 'highlight' : 'comment')}${escapeHTML(a.type)} · ${escapeHTML(a.author)}</span><p>${escapeHTML(a.content || 'Highlighted area')}</p><button class="icon-button" data-delete-annotation="${a.xref}" title="Remove annotation" aria-label="Remove annotation">${icon('close')}</button></div>`).join('')}</div>` : '<div class="empty-state">No annotations here yet. Add a highlight or a comment to get started.</div>';
 }
 function bind(id, event, callback) { const element = $('#' + id); if (element) element.addEventListener(event, callback); }function bindRange(prefix) {
@@ -2237,6 +2266,7 @@ function bindInspector() {
   $$('[data-delete-annotation]', pane).forEach(button => button.addEventListener('click', () => {
     perform({action:'delete_annotation',page:state.page,xref:Number(button.dataset.deleteAnnotation)}, 'Removing annotation…').then(() => toast('Annotation removed')).catch(showError);
   }));
+  bindMarkupPanel(pane);
   bind('clear-search','click', () => { clearSearch(); renderInspector(); renderOverlay(); });
   bind('apply-text','click', applyText);
   bind('delete-text','click', deleteSelectedText);
@@ -2481,6 +2511,7 @@ function pagePoint(event) {
 function pointRect(start, end) { return [Math.min(start.x,end.x),Math.min(start.y,end.y),Math.max(start.x,end.x),Math.max(start.y,end.y)]; }
 $('#page-overlay').addEventListener('pointerdown', event => {
   if (!state.doc || state.busy || event.button !== 0 || event.target.closest('button')) return;
+  if (markupPointerDown(event)) return;
   if (state.tool === 'comment') { showCommentDialog(pagePoint(event)); return; }
   // A date is placed where it is clicked, not dragged into a box.
   if (state.tool === 'date') { placeDate(pagePoint(event)); return; }
@@ -2503,10 +2534,12 @@ $('#page-overlay').addEventListener('pointerdown', event => {
   event.preventDefault();
 });
 $('#page-overlay').addEventListener('pointermove', event => {
+  if (markupPointerMove(event)) return;
   if (!pointerStart) return;
   $('#selection-box').style.cssText = overlayPosition(pointRect(pointerStart,pagePoint(event)));
 });
 $('#page-overlay').addEventListener('pointerup', async event => {
+  if (markupPointerUp(event)) return;
   if (!pointerStart) return;
   const rect = pointRect(pointerStart,pagePoint(event));
   pointerStart = null;
@@ -2532,7 +2565,7 @@ $('#page-overlay').addEventListener('pointerup', async event => {
     }
   } catch (error) { showError(error); $('#selection-box').hidden = true; }
 });
-$('#page-overlay').addEventListener('pointercancel', () => { pointerStart = null; $('#selection-box').hidden = true; });
+$('#page-overlay').addEventListener('pointercancel', () => { pointerStart = null; markupDrag = null; hideMarkupPreview(); $('#selection-box').hidden = true; });
 // Double-clicking text anywhere on the page starts a direct edit, whatever tool
 // is active, which is the fastest way into the text.
 $('#page-overlay').addEventListener('dblclick', event => {
@@ -3505,10 +3538,282 @@ function showCommentDialog(point) {
   $('#add-comment').addEventListener('click',async()=>{
     try {
       const text=$('#comment-value').value;
-      await perform({action:'comment',page:state.page,x:point.x,y:point.y,text},'Adding comment…'); dialog.close(); toast('Comment added to the PDF');
+      await perform({action:'comment',page:state.page,x:point.x,y:point.y,text,author:markupAuthor()},'Adding comment…'); dialog.close(); toast('Comment added to the PDF');
     } catch(error){modalError(error);}
   });
   $('#comment-value').focus();
+}
+
+// ---------------------------------------------------------------- markup
+// The Comment view: review marks a reader in Acrobat, Chrome or Preview will
+// see as the same marks. Text markup snaps to the words under the drag (the
+// engine finds them), shapes and lines are drawn where they are dragged, and
+// freehand ink is gathered stroke by stroke and saved as one drawing a moment
+// after the pen is lifted, so a word written in three strokes is one mark and
+// one undo step.
+const MARKUP_TOOLS = ['underline','strikeout','squiggly','textbox','ink','rectangle','ellipse','line','arrow'];
+const TEXT_MARKUP_TOOLS = ['underline','strikeout','squiggly'];
+const MARKUP_DEFAULT_COLORS = {highlight:'#f5ce58', underline:'#2a7de1', strikeout:'#d83b3b', squiggly:'#1f9d55',
+  textbox:'#292b3d', ink:'#d83b3b', rectangle:'#d83b3b', ellipse:'#d83b3b', line:'#d83b3b', arrow:'#d83b3b', comment:'#7162da'};
+const MARKUP_LABELS = {Highlight:'Highlight', Underline:'Underline', StrikeOut:'Strikethrough', Squiggly:'Squiggly',
+  Text:'Note', FreeText:'Text box', Ink:'Drawing', Square:'Box', Circle:'Oval', Line:'Line', Polygon:'Polygon',
+  PolyLine:'Polyline', Stamp:'Stamp', Caret:'Insert text', FileAttachment:'Attachment', Sound:'Sound', Redact:'Redaction'};
+const MARKUP_ICONS = {Highlight:'highlight', Underline:'underline', StrikeOut:'strike', Squiggly:'squiggly', Text:'comment',
+  FreeText:'textbox', Ink:'pen', Square:'square', Circle:'ellipse', Line:'line', Stamp:'shield'};
+const REVIEW_STATUSES = ['Accepted','Rejected','Cancelled','Completed','None'];
+let markupDrag = null;
+
+function inCommentMarkup() { return state.view === 'comment' && (MARKUP_TOOLS.includes(state.tool) || state.tool === 'highlight'); }
+function markupColor(tool = state.tool) { return state.markup.colors[tool] || MARKUP_DEFAULT_COLORS[tool] || '#d83b3b'; }
+function markupAuthor() { const name = state.markup.author.trim(); return name || undefined; }
+
+function markupPreview() {
+  const svg = $('#markup-preview'), p = state.doc.pages[state.page];
+  svg.setAttribute('viewBox', `0 0 ${p.width} ${p.height}`);
+  svg.setAttribute('preserveAspectRatio', 'none');
+  svg.hidden = false;
+  return svg;
+}
+function hideMarkupPreview() { const svg = $('#markup-preview'); if (svg) { svg.hidden = true; svg.innerHTML = ''; } }
+function drawInkPreview(extra) {
+  const svg = markupPreview(), width = state.markup.width, color = markupColor('ink');
+  const strokes = extra ? [...state.markup.strokes, extra] : state.markup.strokes;
+  svg.innerHTML = strokes.map(stroke => `<polyline points="${stroke.map(([x,y]) => `${x},${y}`).join(' ')}" fill="none" stroke="${color}" stroke-width="${width}" stroke-linecap="round" stroke-linejoin="round" vector-effect="non-scaling-stroke"/>`).join('');
+}
+
+function markupPointerDown(event) {
+  if (!inCommentMarkup()) return false;
+  const start = pagePoint(event);
+  $('#page-overlay').setPointerCapture(event.pointerId);
+  event.preventDefault();
+  if (state.tool === 'ink') {
+    clearTimeout(state.markup.inkTimer);
+    markupDrag = {tool:'ink', stroke:[[start.x,start.y]]};
+    drawInkPreview(markupDrag.stroke);
+    return true;
+  }
+  markupDrag = {tool:state.tool, start};
+  if (['line','arrow'].includes(state.tool)) {
+    markupPreview().innerHTML = '';
+  } else {
+    $('#selection-box').hidden = false;
+    $('#selection-box').className = 'selection-box markup';
+    $('#selection-box').style.cssText = overlayPosition([start.x,start.y,start.x+1,start.y+1]);
+  }
+  return true;
+}
+
+function markupPointerMove(event) {
+  if (!markupDrag) return false;
+  const point = pagePoint(event);
+  if (markupDrag.tool === 'ink') {
+    const last = markupDrag.stroke[markupDrag.stroke.length - 1];
+    // A point every half point of travel is plenty for a pen, and keeps a long
+    // scribble well inside the engine's ceiling.
+    if (Math.hypot(point.x - last[0], point.y - last[1]) >= .5) markupDrag.stroke.push([point.x, point.y]);
+    drawInkPreview(markupDrag.stroke);
+  } else if (['line','arrow'].includes(markupDrag.tool)) {
+    const color = markupColor(markupDrag.tool), {start} = markupDrag;
+    const head = markupDrag.tool === 'arrow' ? `<polyline points="${arrowHead(start, point)}" fill="none" stroke="${color}" stroke-width="${state.markup.width}" vector-effect="non-scaling-stroke"/>` : '';
+    markupPreview().innerHTML = `<line x1="${start.x}" y1="${start.y}" x2="${point.x}" y2="${point.y}" stroke="${color}" stroke-width="${state.markup.width}" vector-effect="non-scaling-stroke"/>${head}`;
+  } else {
+    $('#selection-box').style.cssText = overlayPosition(pointRect(markupDrag.start, point));
+  }
+  return true;
+}
+function arrowHead(start, end) {
+  const angle = Math.atan2(end.y - start.y, end.x - start.x), size = 6 + state.markup.width * 2;
+  const wing = side => [end.x - size * Math.cos(angle + side * .45), end.y - size * Math.sin(angle + side * .45)];
+  return [wing(1), [end.x, end.y], wing(-1)].map(p => p.join(',')).join(' ');
+}
+
+function markupPointerUp(event) {
+  if (!markupDrag) return false;
+  const drag = markupDrag, end = pagePoint(event);
+  markupDrag = null;
+  if ($('#page-overlay').hasPointerCapture(event.pointerId)) $('#page-overlay').releasePointerCapture(event.pointerId);
+  $('#selection-box').hidden = true;
+  const base = {page:state.page, color:markupColor(drag.tool), author:markupAuthor()};
+  if (drag.tool === 'ink') {
+    state.markup.strokes.push(drag.stroke);
+    drawInkPreview();
+    state.markup.inkTimer = setTimeout(flushInk, 1200);
+    return true;
+  }
+  hideMarkupPreview();
+  if (['line','arrow'].includes(drag.tool)) {
+    if (Math.hypot(end.x - drag.start.x, end.y - drag.start.y) < 4) return true;
+    perform({...base, action:'shape', kind:drag.tool, start:[drag.start.x,drag.start.y], end:[end.x,end.y], width:state.markup.width},
+      'Adding your mark…').catch(showError);
+    return true;
+  }
+  const rect = pointRect(drag.start, end);
+  if (rect[2]-rect[0] < 4 || rect[3]-rect[1] < 4) return true;
+  if (drag.tool === 'textbox') { showTextboxDialog(rect); return true; }
+  if (['rectangle','ellipse'].includes(drag.tool)) {
+    perform({...base, action:'shape', kind:drag.tool, rect, width:state.markup.width,
+      fill:state.markup.fill ? state.markup.fillColor : null}, 'Adding your mark…').catch(showError);
+    return true;
+  }
+  const kind = drag.tool === 'highlight' ? 'highlight' : drag.tool;
+  perform({...base, action:'text_markup', kind, rect}, 'Marking the text…').catch(showError);
+  return true;
+}
+
+// Ink is saved as one drawing after a pause, when another tool is chosen, or
+// before the page changes; Escape throws the unsaved strokes away.
+function flushInk() {
+  clearTimeout(state.markup.inkTimer);
+  const strokes = state.markup.strokes;
+  if (!strokes.length || !state.doc) return;
+  state.markup.strokes = [];
+  perform({action:'ink', page:state.page, strokes, color:markupColor('ink'), width:state.markup.width, author:markupAuthor()},
+    'Saving your drawing…').then(hideMarkupPreview).catch(error => { hideMarkupPreview(); showError(error); });
+}
+function discardInk() { clearTimeout(state.markup.inkTimer); state.markup.strokes = []; markupDrag = null; hideMarkupPreview(); }
+
+function showTextboxDialog(rect) {
+  const dialog = openModal('A note on the page.', `This text box is drawn on page ${state.page+1}, and any PDF reader shows it.`,
+    `<div class="field"><label for="textbox-value">Text</label><textarea id="textbox-value" rows="4" maxlength="3000" placeholder="What should the reader notice?"></textarea></div><div class="field-row"><div class="field"><label for="textbox-size">Size (pt)</label><input id="textbox-size" type="number" min="6" max="72" value="${state.markup.size}"></div><div class="field"><label for="textbox-fill">Background</label><input id="textbox-fill" type="color" value="#fff8d6"></div></div><p class="field-error" id="modal-error"></p>`,
+    '<button class="button secondary" data-close>Cancel</button><button class="button primary" id="add-textbox">Add text box</button>');
+  $('#add-textbox').addEventListener('click', async () => {
+    try {
+      state.markup.size = Number($('#textbox-size').value) || 12;
+      await perform({action:'textbox', page:state.page, rect, text:$('#textbox-value').value, size:state.markup.size,
+        color:markupColor('textbox'), fill:$('#textbox-fill').value, author:markupAuthor()}, 'Adding text box…');
+      dialog.close(); toast('Text box added');
+    } catch (error) { modalError(error); }
+  });
+  $('#textbox-value').focus();
+}
+
+// ------------------------------------------------------------ the panel
+function loadComments() {
+  const d = state.doc, key = `${d.id}:${d.revision}`;
+  if (state.markup.loading || state.markup.loadedFor === key) return;
+  state.markup.loading = true;
+  api(docPath('/comments')).then(result => {
+    state.markup.threads = result;
+    state.markup.loadedFor = key;
+  }).catch(() => {
+    state.markup.threads = {threads:[], count:0, authors:[], error:true};
+    state.markup.loadedFor = key;
+  }).finally(() => {
+    state.markup.loading = false;
+    if (state.view === 'comment') renderInspector();
+  });
+}
+
+function threadMatches(thread, filter) {
+  if (filter === 'all') return true;
+  if (filter === 'open') return !thread.status || thread.status === 'None';
+  if (filter.startsWith('status:')) return thread.status === filter.slice(7);
+  if (filter.startsWith('author:')) return thread.author === filter.slice(7);
+  return true;
+}
+
+function markupPanel() {
+  const d = state.doc, m = state.markup, tool = state.tool;
+  if (m.loadedFor !== `${d.id}:${d.revision}`) loadComments();
+  const heading = inspectorHeader('Review it, out loud.', 'Mark up the words, draw on the page and keep the conversation in the file.', 'comment', 'COMMENT');
+  let settings = '';
+  if (!d.canAnnotate) {
+    settings = '<div class="notice">This PDF does not allow comments. Reopen it with the owner password to mark it up.</div>';
+  } else if (tool === 'view') {
+    settings = `<div class="tool-callout">${icon('comment')}<h3>Choose a markup tool</h3><p>Every mark is a standard PDF annotation: it shows in other readers, it is listed below, and Ctrl+Z takes it back.</p></div>`;
+  } else {
+    const colorTool = tool === 'comment' ? null : tool;
+    const names = {comment:'Sticky note', highlight:'Highlight', underline:'Underline', strikeout:'Strikethrough', squiggly:'Squiggly underline',
+      textbox:'Text box', ink:'Draw', rectangle:'Box', ellipse:'Oval', line:'Line', arrow:'Arrow'};
+    settings = `<div class="section-label">${escapeHTML((names[tool] || tool).toUpperCase())}</div>`;
+    if (colorTool) settings += `<div class="field"><label for="markup-color">Colour</label><input id="markup-color" type="color" value="${markupColor(colorTool)}"></div>`;
+    if (['ink','rectangle','ellipse','line','arrow'].includes(tool)) {
+      settings += `<div class="field"><label for="markup-width">Line width</label><select id="markup-width">${[1,2,3,5,8].map(w => `<option value="${w}"${w === m.width ? ' selected' : ''}>${w} pt</option>`).join('')}</select></div>`;
+    }
+    if (['rectangle','ellipse'].includes(tool)) {
+      settings += `<label class="check-row"><input id="markup-fill" type="checkbox"${m.fill ? ' checked' : ''}><span>Fill the shape</span></label>${m.fill ? `<div class="field"><label for="markup-fill-color">Fill colour</label><input id="markup-fill-color" type="color" value="${m.fillColor}"></div>` : ''}`;
+    }
+    if (TEXT_MARKUP_TOOLS.includes(tool) || tool === 'highlight') {
+      settings += `<p class="help-text">The mark lands on the words under your drag, line by line${tool === 'highlight' ? '. On a scan it covers the area instead' : ''}.</p>`;
+    }
+    if (tool === 'ink') settings += '<p class="help-text">Strokes drawn without a pause become one drawing. Esc discards a drawing that is not saved yet.</p>';
+  }
+  settings += `<div class="field"><label for="markup-author">Your name on comments</label><input id="markup-author" maxlength="64" placeholder="Me" value="${escapeHTML(m.author)}"></div>`;
+  return {heading, body: settings + '<div class="inspector-divider"></div>' + threadList()};
+}
+
+function threadList() {
+  const m = state.markup, data = m.threads;
+  if (!data) return '<div class="section-label">ALL COMMENTS</div><div class="empty-state">Reading the comments in this document…</div>';
+  if (data.error) return '<div class="section-label">ALL COMMENTS</div><div class="notice error">The comments could not be read. Reopen the document and try again.</div>';
+  const authors = data.authors || [];
+  const options = [['all','All comments'],['open','Open (no status)'], ...REVIEW_STATUSES.filter(s => s !== 'None').map(s => [`status:${s}`, s]),
+    ...authors.map(a => [`author:${a}`, `By ${a}`])];
+  if (!options.some(([v]) => v === m.filter)) m.filter = 'all';
+  const shown = data.threads.filter(t => threadMatches(t, m.filter));
+  const filter = `<div class="field"><label for="comment-filter" class="sr-only">Show</label><select id="comment-filter">${options.map(([v,l]) => `<option value="${escapeHTML(v)}"${v === m.filter ? ' selected' : ''}>${escapeHTML(l)}</option>`).join('')}</select></div>`;
+  const head = `<div class="section-label">ALL COMMENTS <span class="count-badge">${data.count}</span></div>`;
+  if (!data.count) return head + '<div class="empty-state">No comments yet. Pick a tool above and mark up the page; everything you add is listed here.</div>';
+  return head + filter + (shown.length ? `<div class="thread-list">${shown.map(threadCard).join('')}</div>` : '<div class="empty-state">No comments match this filter.</div>');
+}
+
+function threadCard(t) {
+  const canAnnotate = state.doc.canAnnotate, label = MARKUP_LABELS[t.type] || t.subject || t.type;
+  const swatch = t.color ? `<i class="thread-swatch" style="background:${escapeHTML(t.color)}"></i>` : '';
+  const when = t.modified ? new Date(t.modified).toLocaleString([], {dateStyle:'medium', timeStyle:'short'}) : '';
+  const status = t.status && t.status !== 'None' ? `<span class="status-chip status-${escapeHTML(t.status.toLowerCase())}">${escapeHTML(t.status)}</span>` : '';
+  const replies = t.replies.map(r => `<div class="thread-reply"><span class="thread-meta"><strong>${escapeHTML(r.author)}</strong>${r.modified ? ' · ' + escapeHTML(new Date(r.modified).toLocaleString([], {dateStyle:'medium', timeStyle:'short'})) : ''}</span><p>${escapeHTML(r.content)}</p></div>`).join('');
+  const replyBox = state.markup.replyOpen === t.xref ? `<div class="thread-reply-box"><textarea id="reply-${t.xref}" rows="2" maxlength="3000" placeholder="Write a reply…" aria-label="Reply"></textarea><div class="inline-actions"><button class="button secondary" data-reply-cancel>Cancel</button><button class="button primary" data-reply-send="${t.xref}">Reply</button></div></div>` : '';
+  const actions = canAnnotate ? `<div class="thread-actions"><button class="button ghost" data-reply-open="${t.xref}">${icon('reply')}Reply</button><select data-status="${t.xref}" aria-label="Set status"><option value="">Set status…</option>${REVIEW_STATUSES.map(s => `<option value="${s}">${s}</option>`).join('')}</select><button class="icon-button small" data-thread-delete="${t.xref}" title="Delete this comment and its replies" aria-label="Delete comment">${icon('trash')}</button></div>` : '';
+  return `<div class="thread-card${state.markup.focus?.xref === t.xref ? ' focused' : ''}"><button class="thread-head" data-thread-go="${t.xref}" title="Show on page ${t.page + 1}">${swatch}${icon(MARKUP_ICONS[t.type] || 'comment')}<span class="thread-title">${escapeHTML(label)}</span><span class="thread-page">p. ${t.page + 1}</span>${status}</button><span class="thread-meta"><strong>${escapeHTML(t.author)}</strong>${when ? ' · ' + escapeHTML(when) : ''}</span>${t.content ? `<p>${escapeHTML(t.content)}</p>` : ''}${replies ? `<div class="thread-replies">${replies}</div>` : ''}${replyBox}${actions}</div>`;
+}
+
+function findThread(xref) { return (state.markup.threads?.threads || []).find(t => t.xref === xref); }
+
+function bindMarkupPanel(pane) {
+  if (state.view !== 'comment') return;
+  const m = state.markup;
+  bind('markup-color', 'input', event => { m.colors[state.tool] = event.target.value; });
+  bind('markup-width', 'change', event => { m.width = Number(event.target.value); });
+  bind('markup-fill', 'change', event => { m.fill = event.target.checked; renderInspector(); });
+  bind('markup-fill-color', 'input', event => { m.fillColor = event.target.value; });
+  bind('markup-author', 'input', event => { m.author = event.target.value; });
+  bind('comment-filter', 'change', event => { m.filter = event.target.value; renderInspector(); });
+  $$('[data-thread-go]', pane).forEach(button => button.addEventListener('click', async () => {
+    const thread = findThread(Number(button.dataset.threadGo));
+    if (!thread) return;
+    m.focus = {xref:thread.xref, page:thread.page, rect:thread.rect};
+    if (state.page !== thread.page) await setPage(thread.page);
+    renderOverlay(); renderInspector();
+  }));
+  $$('[data-reply-open]', pane).forEach(button => button.addEventListener('click', () => {
+    m.replyOpen = Number(button.dataset.replyOpen); renderInspector(); $(`#reply-${m.replyOpen}`)?.focus();
+  }));
+  $$('[data-reply-cancel]', pane).forEach(button => button.addEventListener('click', () => { m.replyOpen = null; renderInspector(); }));
+  $$('[data-reply-send]', pane).forEach(button => button.addEventListener('click', async () => {
+    const xref = Number(button.dataset.replySend), text = $(`#reply-${xref}`)?.value || '';
+    try {
+      await perform({action:'reply', xref, text, author:markupAuthor()}, 'Adding your reply…');
+      m.replyOpen = null; toast('Reply added');
+    } catch (error) { showError(error); }
+  }));
+  $$('[data-status]', pane).forEach(select => select.addEventListener('change', async () => {
+    if (!select.value) return;
+    try {
+      await perform({action:'set_status', xref:Number(select.dataset.status), status:select.value, author:markupAuthor()}, 'Setting the status…');
+      toast(`Status set to ${select.value}`);
+    } catch (error) { showError(error); }
+  }));
+  $$('[data-thread-delete]', pane).forEach(button => button.addEventListener('click', async () => {
+    const thread = findThread(Number(button.dataset.threadDelete));
+    const count = thread ? thread.replies.length : 0;
+    if (!await confirmDialog('Delete this comment?', `It is removed from the document${count ? ` with its ${count} ${count === 1 ? 'reply' : 'replies'}` : ''}. Undo brings it back.`, 'Delete', true)) return;
+    try {
+      await perform({action:'delete_comment', xref:Number(button.dataset.threadDelete)}, 'Deleting the comment…');
+      if (m.focus?.xref === Number(button.dataset.threadDelete)) m.focus = null;
+      toast('Comment deleted');
+    } catch (error) { showError(error); }
+  }));
 }
 
 // ------------------------------------------------------------- protection
@@ -4446,7 +4751,7 @@ document.addEventListener('keydown',event=>{
   if(typing||command||event.altKey)return;
   if(event.key==='PageDown'){event.preventDefault();setPage(state.page+1);}
   if(event.key==='PageUp'){event.preventDefault();setPage(state.page-1);}
-  if(event.key==='Escape'){state.selection=null;state.pendingImage=null;pointerStart=null;clearSearch();state.tool='view';renderToolbar();renderInspector();renderOverlay();}
+  if(event.key==='Escape'){discardInk();state.markup.focus=null;state.selection=null;state.pendingImage=null;pointerStart=null;clearSearch();state.tool='view';renderToolbar();renderInspector();renderOverlay();}
   const shortcuts={v:'select',e:'edit',t:'text',h:'highlight',c:'comment',r:'redact'};
   if(shortcuts[key]){
     if(key==='r'){setView('protect');chooseTool('redact');}
