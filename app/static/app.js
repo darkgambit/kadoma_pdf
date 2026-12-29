@@ -1448,7 +1448,29 @@ function textSelection(runIndex) {
   if (!run) return null;
   return {kind:'text', runIndex, spanIndex:-1, rect:[...run.rect], text:run.text, size:run.size,
           color:run.color, family:run.family || 'sans-serif', bold:!!run.bold, italic:!!run.italic,
-          originalFont:run.font, rotation:run.rotation || 0};
+          originalFont:run.font, rotation:run.rotation || 0, scanSizes:run.scanSizes || null, scanText:!!run.scan};
+}
+
+// On a scan, the size of the printed letters was measured by the engine, once
+// per replacement family: Sans, Serif and Mono need different point sizes to
+// stand as tall as the same ink. So the size follows the family — until the
+// person types a size of their own, which is then left exactly as typed.
+function scanSizeFor(target, family) {
+  if (!target || target.sizeTouched || !target.scanSizes) return null;
+  return target.scanSizes[family] || null;
+}
+function followScanSize(family) {
+  const size = scanSizeFor(state.selection, family) ?? scanSizeFor(state.inline, family);
+  if (!size) return;
+  if (state.selection) state.selection.size = size;
+  if (state.inline) state.inline.size = size;
+  const panel = $('#text-size'), inline = $('#inline-size');
+  if (panel) panel.value = size;
+  if (inline && state.inline) inline.value = size;
+}
+function touchSize() {
+  if (state.selection) state.selection.sizeTouched = true;
+  if (state.inline) state.inline.sizeTouched = true;
 }
 function runIndexAtPoint(point) {
   const runs = contentRuns();
@@ -1720,7 +1742,7 @@ function openInlineEdit(runIndex) {
                   originalSize:run.size, originalColor:run.color,
                   originalFamily:run.family || 'sans-serif',
                   originalBold:!!run.bold, originalItalic:!!run.italic,
-                  rtl:!!run.rtl};
+                  rtl:!!run.rtl, scanSizes:run.scanSizes || null};
   state.inlineBackground = sampleBackground(state.inline.rect);
   if (state.tool !== 'edit') { state.tool = 'edit'; renderToolbar(); }
   state.selection = textSelection(runIndex);
@@ -2177,9 +2199,11 @@ function renderInspector() {
     // the ink is pixels, so it is painted over first. Saying that is the
     // difference between a tool people trust and one they think did nothing.
     const note = s.scan
-      ? 'This page is a picture, so the old words are painted over with the page colour and the new text is written on top. Nothing underneath survives — keep a copy of the original if you may need it. Leave the box empty to erase an area.'
+      ? 'This page is a picture, so the old words are painted over with the page colour and the new text is written on top, at the size of the scanned letters and on their baseline. Nothing underneath survives — keep a copy of the original if you may need it. Leave the box empty to erase an area.'
       : editing
-        ? `The text on the page is editable in place too — click it and type. Original font: ${escapeHTML(s.originalFont || 'unknown')}. The replacement uses the selected family, grows into free space, or shrinks to fit. Whole-document reflow is not supported.`
+        ? (s.scanText
+          ? 'This line is recognised text over a scan. The size shown is measured from the printed letters, and lines printed at one size share it. The new words are written at exactly that size on the old baseline — never shrunk to fit — so they match the rest of the page.'
+          : `The text on the page is editable in place too — click it and type. Original font: ${escapeHTML(s.originalFont || 'unknown')}. The replacement uses the selected family, grows into free space, or shrinks to fit. Whole-document reflow is not supported.`)
         : 'Text may shrink to fit your area. Draw a larger area for longer passages.';
     body = `<span class="selected-tag">${icon('edit')}Page ${state.page + 1} · ${s.scan ? 'Scan selection' : editing ? 'Text selection' : 'New text'}</span><div class="field"><label for="edit-text-value">Text</label><textarea id="edit-text-value" rows="4">${escapeHTML(s.text || '')}</textarea></div><div class="field-row"><div class="field"><label for="text-font">Font family</label><select id="text-font"><option value="sans-serif"${s.family === 'sans-serif' ? ' selected' : ''}>Sans serif</option><option value="serif"${s.family === 'serif' ? ' selected' : ''}>Serif</option><option value="monospace"${s.family === 'monospace' ? ' selected' : ''}>Monospace</option></select></div><div class="field"><label for="text-size">Size (pt)</label><input id="text-size" type="number" min="6" max="96" step=".5" value="${s.size || 12}"></div></div><div class="field"><label>Style</label><div class="style-row"><button type="button" class="style-toggle bold" id="text-bold" aria-pressed="${s.bold ? 'true' : 'false'}" title="Bold" aria-label="Bold">B</button><button type="button" class="style-toggle italic" id="text-italic" aria-pressed="${s.italic ? 'true' : 'false'}" title="Italic" aria-label="Italic">I</button></div></div><div class="field"><label for="text-color">Text color</label><input id="text-color" type="color" value="${s.color || '#292b3d'}"></div><button class="button primary full" id="apply-text">${icon('check')}${editing ? 'Apply changes' : 'Add text'}</button>${editing ? `<button class="button danger-ghost full" id="delete-text">${icon('trash')}${s.scan ? 'Erase this area' : 'Delete this text'}</button>` : ''}<div class="inline-note">${icon('info')}<span>${note}</span></div>`;
   } else if (state.tool === 'date' && state.pendingDate) {
@@ -2257,6 +2281,8 @@ function bindInspector() {
     bind(id,'input', event => {
       const value = key === 'size' ? Number(event.target.value) : event.target.value;
       if (state.selection) state.selection[key] = value;
+      if (key === 'size') touchSize();
+      if (key === 'family') followScanSize(value);
       if (!state.inline) return;
       // Keep the on-page editor and this panel showing the same edit.
       if (key === 'text') $('#inline-text').textContent = value;
@@ -2412,6 +2438,7 @@ $('#inline-size').addEventListener('input', event => {
   if (!Number.isFinite(value) || value < 6 || value > 96) return;
   state.inline.size = value;
   if (state.selection) state.selection.size = value;
+  touchSize();
   const panel = $('#text-size');
   if (panel) panel.value = value;
   renderInlineEditor();
@@ -2428,6 +2455,7 @@ $('#inline-family').addEventListener('change', event => {
   if (!state.inline) return;
   state.inline.family = event.target.value;
   if (state.selection) state.selection.family = event.target.value;
+  followScanSize(event.target.value);
   const panel = $('#text-font');
   if (panel) panel.value = event.target.value;
   renderInlineEditor();
@@ -2525,14 +2553,32 @@ $('#page-overlay').addEventListener('pointerup', async event => {
     } else if (state.tool === 'link') {
       showLinkDialog(rect);
     } else {
-      state.selection = {kind:state.tool.startsWith('field-') ? 'field' : 'area',rect,text:'',size:12,color:'#292b3d',family:'sans-serif',
+      const selection = {kind:state.tool.startsWith('field-') ? 'field' : 'area',rect,text:'',size:12,color:'#292b3d',family:'sans-serif',
         scan: state.tool === 'edit' && pageHasNoText()};
+      state.selection = selection;
       renderOverlay(); renderInspector();
       $('#edit-text-value')?.focus();
+      if (selection.scan) measureScanSelection(selection);
     }
   } catch (error) { showError(error); $('#selection-box').hidden = true; }
 });
 $('#page-overlay').addEventListener('pointercancel', () => { pointerStart = null; $('#selection-box').hidden = true; });
+// A box dragged over a picture-only scan has no text to take a size from, so
+// the engine reads the size off the ink under it. The size field shows 12
+// for the moment that takes, then the measured size, unless the person has
+// already typed one or moved on to another selection.
+async function measureScanSelection(selection) {
+  try {
+    const params = new URLSearchParams({page:String(state.page), rect:JSON.stringify(selection.rect)});
+    const result = await api(docPath(`/scan-size?${params}`));
+    if (!result.sizes || state.selection !== selection || selection.sizeTouched) return;
+    selection.scanSizes = result.sizes;
+    selection.size = result.sizes[selection.family] || selection.size;
+    const field = $('#text-size');
+    if (field) field.value = selection.size;
+  } catch { /* No size could be read: 12 pt stays, and can be changed. */ }
+}
+
 // Double-clicking text anywhere on the page starts a direct edit, whatever tool
 // is active, which is the fastest way into the text.
 $('#page-overlay').addEventListener('dblclick', event => {
