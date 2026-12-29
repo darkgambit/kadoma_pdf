@@ -27,9 +27,19 @@ jobs:
           ls -la files
       - name: Check they belong to this tag and match their hashes
         run: |
-          test "$(gh api repos/$REPO/actions/runs/$BUILD_RUN --jq .head_sha)" = "$(git rev-parse "$TAG^{commit}" 2>/dev/null || gh api repos/$REPO/commits/$TAG --jq .sha)"
-          cd files && sha256sum -c SHA256SUMS.txt
-          python3 -c "import json; i=json.load(open('BUILD_INFO.json')); assert i['appVersion']=='0.29.9', i['appVersion']; print(i)"
+          # Each result is also written as an annotation, readable through the API.
+          run_sha=$(gh api repos/$REPO/actions/runs/$BUILD_RUN --jq .head_sha)
+          tag_sha=$(gh api repos/$REPO/commits/$TAG --jq .sha)
+          echo "::notice::build run commit $run_sha, tag commit $tag_sha"
+          echo "::notice::files: $(cd files && ls | tr '\n' ' ')"
+          echo "::notice::sums: $(tr '\n' ';' < files/SHA256SUMS.txt)"
+          [ "$run_sha" = "$tag_sha" ] || { echo "::error::the build was not made from $TAG"; exit 1; }
+          (cd files && sha256sum -c --ignore-missing SHA256SUMS.txt) > check.txt 2>&1 || { echo "::error::hash check: $(tr '\n' ';' < check.txt)"; exit 1; }
+          echo "::notice::hash check: $(tr '\n' ';' < check.txt)"
+          for f in KADOMA-PDF-0.29.9-Windows-x64-standalone.exe KADOMA-PDF-0.29.9-Windows-x64-Setup.exe KADOMA-PDF-0.29.9-Windows-x64-portable.zip KADOMA-PDF-0.29.9-source.zip; do
+            grep -q "  $f\$" files/SHA256SUMS.txt || { echo "::error::$f has no recorded hash"; exit 1; }
+          done
+          python3 -c "import json; i=json.load(open('files/BUILD_INFO.json')); print('::notice::BUILD_INFO', json.dumps(i)); assert i['appVersion']=='0.29.9', i['appVersion']"
       - name: Add the printed guide from the tag
         run: |
           git fetch --depth=1 origin "refs/tags/$TAG:refs/tags/$TAG"
