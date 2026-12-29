@@ -92,21 +92,30 @@ jobs:
           git show "$TAG:docs/KADOMA-PDF-Getting-Started.pdf" > files/KADOMA-PDF-Getting-Started.pdf
           test -s files/KADOMA-PDF-Getting-Started.pdf
       - name: Fill in sizes and self-test counts
+        env:
+          PYTHONIOENCODING: utf-8
+          PYTHONUTF8: '1'
         run: |
-          python3 - <<'PY'
-          import json, os, re
-          info = json.load(open('files/BUILD_INFO.json'))
-          tests = dict(info.get('packagedEngineSelfTest') or {})
-          tests.update(json.load(open('standalone/standalone-BUILD_INFO.json')).get('packagedEngineSelfTest') or {})
-          selftest = ', '.join(f'{n} checks in the {m} build' for m, n in sorted(tests.items())) or 'see BUILD_INFO.json'
-          def size(name):
-              b = os.path.getsize(os.path.join('files', name))
-              return f'{b/1048576:.0f} MB' if b >= 1048576 else f'{b/1024:.0f} KB'
-          body = open('.github/release/notes-0.29.9.md').read()
-          body = re.sub(r'\{\{SIZE:([^}]+)\}\}', lambda m: size(m.group(1)), body).replace('{{SELFTEST}}', selftest)
-          assert '{{' not in body
-          open('notes.md', 'w').write(body)
+          cat > fill.py <<'PY'
+          import json, os, re, traceback
+          try:
+              info = json.load(open('files/BUILD_INFO.json', encoding='utf-8'))
+              tests = dict(info.get('packagedEngineSelfTest') or {})
+              tests.update(json.load(open('standalone/standalone-BUILD_INFO.json', encoding='utf-8')).get('packagedEngineSelfTest') or {})
+              selftest = ', '.join(f'{n} checks in the {m} build' for m, n in sorted(tests.items())) or 'see BUILD_INFO.json'
+              def size(name):
+                  b = os.path.getsize(os.path.join('files', name))
+                  return f'{b/1048576:.0f} MB' if b >= 1048576 else f'{b/1024:.0f} KB'
+              body = open('.github/release/notes-0.29.9.md', encoding='utf-8').read()
+              body = re.sub(r'\{\{SIZE:([^}]+)\}\}', lambda m: size(m.group(1)), body).replace('{{SELFTEST}}', selftest)
+              assert '{{' not in body, 'unfilled placeholder'
+              open('notes.md', 'w', encoding='utf-8').write(body)
+              print('::notice::notes filled; self-test:', selftest)
+          except Exception:
+              print('::error::' + traceback.format_exc().replace('\n', ' | '))
+              raise
           PY
+          python3 fill.py
       - name: Create the draft release
         run: |
           gh release create "$TAG" --repo "$REPO" --draft --verify-tag \
