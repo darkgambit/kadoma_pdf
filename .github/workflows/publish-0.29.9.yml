@@ -106,7 +106,7 @@ jobs:
               def size(name):
                   b = os.path.getsize(os.path.join('files', name))
                   return f'{b/1048576:.0f} MB' if b >= 1048576 else f'{b/1024:.0f} KB'
-              body = open('.github/release/notes-0.29.9.md', encoding='utf-8').read()
+              body = open('.github/release-notes/0.29.9.md', encoding='utf-8').read()
               body = re.sub(r'\{\{SIZE:([^}]+)\}\}', lambda m: size(m.group(1)), body).replace('{{SELFTEST}}', selftest)
               assert '{{' not in body, 'unfilled placeholder'
               open('notes.md', 'w', encoding='utf-8').write(body)
