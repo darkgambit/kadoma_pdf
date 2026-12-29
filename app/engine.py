@@ -34,7 +34,7 @@ from typing import Any
 import pymupdf as fitz
 from PIL import Image, ImageOps
 
-from . import ai, form_builder, form_prep, rtl
+from . import ai, form_builder, form_prep, rtl, scan_metrics
 
 MAX_UPLOAD = 500 * 1024 * 1024
 MAX_PAGES = 500
@@ -759,6 +759,9 @@ class Engine:
         # One open MuPDF document per loaded file, kept between renders. See
         # `_document` for why this is not just an optimisation.
         self._docs: dict[str, tuple[int, fitz.Document]] = {}
+        # Letter sizes measured off scanned pages, by (document, revision,
+        # page). Reading them renders the page, so a revision is measured once.
+        self._scan_sizes: OrderedDict[tuple, dict] = OrderedDict()
 
     def breather(self):
         """A callable a long job calls once per page, holding the lock.
@@ -1129,6 +1132,15 @@ class Engine:
                              'bold': run['bold'], 'italic': run['italic'],
                              'rtl': rtl.is_rtl(run['text'])}
                             for run in runs]
+                # On an OCR'd scan the size above is Tesseract's guess for its
+                # invisible text, not the size of the printed letters. Replace
+                # it with the size read off the ink, so an edit matches.
+                measured = self._scan_run_sizes(ident, state, page, runs)
+                for item, sizes in zip(editable, measured):
+                    if sizes:
+                        item['size'] = sizes[item['family']]
+                        item['scanSizes'] = sizes
+                        item['scan'] = True
                 pictures = []
                 for info in page.get_image_info(xrefs=True) if can_copy or can_edit else []:
                     pictures.append({'xref': info['xref'], 'rect': bounds(fitz.Rect(info['bbox']), page),
@@ -1257,6 +1269,53 @@ class Engine:
                 result = handler(doc, payload)
                 self.commit(state, doc)
                 return {**self.meta(ident), 'result': result}
+
+    # ---------------------------------------------------------- scan sizes
+    def _scan_run_sizes(self, ident: str, state: DocumentState, page: fitz.Page,
+                        runs: list[dict]) -> list[dict | None]:
+        """For each run that is OCR text over a scan, the point size per
+        replacement family that matches the printed letters; None for others.
+
+        Sizes are made uniform per page: lines measured within a few percent
+        of each other share one size, so a paragraph is edited in one size.
+        """
+        scan_runs = [i for i, run in enumerate(runs) if 'glyphless' in run['font'].lower()
+                     and run['rotation'] == 0]
+        if not scan_runs or page.rotation != 0:
+            return [None] * len(runs)
+        key = (ident, state.revision, page.number)
+        cached = self._scan_sizes.get(key)
+        if cached is None:
+            inks = {i: scan_metrics.measure(page, runs[i]['rect']) for i in scan_runs}
+            cached = {}
+            for family in ('sans-serif', 'serif', 'monospace'):
+                raw = [scan_metrics.size_for(inks[i], family, text=runs[i]['text']) if inks[i] else None
+                       for i in scan_runs]
+                for i, size in zip(scan_runs, scan_metrics.uniform(raw)):
+                    if size:
+                        cached.setdefault(i, {})[family] = size
+            self._scan_sizes[key] = cached
+            while len(self._scan_sizes) > 64:
+                self._scan_sizes.popitem(last=False)
+        return [cached.get(i) for i in range(len(runs))]
+
+    def scan_size(self, ident: str, page_index: int, rect: Any) -> dict:
+        """The size of the printed letters inside a box on a scan, per family.
+
+        Used when a box is dragged over a picture-only scan, where there is no
+        text to take a size from. Reading only.
+        """
+        with self.lock:
+            state = self.get(ident)
+            with self.opened(state) as doc:
+                page = page_at(doc, page_index)
+                box = display_rect(page, rect)
+                ink = scan_metrics.measure(page, box) if page.rotation == 0 else None
+                if ink is None:
+                    return {'sizes': None}
+                sizes = {family: round(scan_metrics.size_for(ink, family) * 2) / 2
+                         for family in ('sans-serif', 'serif', 'monospace')}
+                return {'sizes': sizes, 'single': ink.single}
 
     def compare_documents(self, ident: str, other: str, options: dict | None = None) -> dict:
         """Compare two open documents. Reading only: nothing is edited."""
@@ -1540,6 +1599,7 @@ class Engine:
                         # Arabic/Hebrew text is laid out right to left and must be
                         # embedded with a font that actually carries the glyphs.
                         rtl_text = rtl.is_rtl(text)
+                        scan_exact = False
                         if rtl_text and not rtl.choose_font()['path']:
                             raise PDFError("No Arabic-capable font was found on this computer, so "
                                            "right-to-left text cannot be added. Install one (for "
@@ -1569,10 +1629,41 @@ class Engine:
                                 room = free_left_limit(page, rect) if rtl_text else free_right_limit(page, rect)
                             else:
                                 room = rect.x0 if rtl_text else rect.x1
-                            page.add_redact_annot(rect, fill=scan_background(page, rect) if scanned else None, cross_out=False)
+                            # Where the printed letters are, read before they are
+                            # painted over: the new words stand on their baseline
+                            # and start where they started, so the edit lines up
+                            # with the rest of the scanned line.
+                            ink = (scan_metrics.measure(page, rect)
+                                   if scanned and page.rotation == 0 and rotation == 0 and not rtl_text else None)
+                            # The recognised words under the box, if any, say where the old
+                            # line began typographically, not just where its ink starts.
+                            old_words = page.get_textbox(rect).strip() if ink else ''
+                            erase = fitz.Rect(rect)
+                            if ink:
+                                # Cover the whole line the box was drawn over: a
+                                # loose box clips the tops of capitals or the tails
+                                # of descenders, and those pieces would be left behind.
+                                tall = ink.height
+                                erase.y0 = min(erase.y0, ink.top - tall * .12)
+                                erase.y1 = max(erase.y1, min(ink.baseline + tall * .38, rect.y1 + tall * .5))
+                                erase &= page.rect
+                            page.add_redact_annot(erase, fill=scan_background(page, erase) if scanned else None, cross_out=False)
                             page.apply_redactions(images=fitz.PDF_REDACT_IMAGE_PIXELS if scanned else 0,
                                                   graphics=0, text=fitz.PDF_REDACT_TEXT_REMOVE)
-                            if text.strip():
+                            if text.strip() and ink:
+                                # Exactly the size asked for, on the old baseline.
+                                # A scan edit is never shrunk to fit: one smaller
+                                # word in a printed line is the thing that gives
+                                # the edit away.
+                                corner = scan_metrics.placement(ink, size, family, bold, italic,
+                                                                new_text=text, old_text=old_words or None)
+                                rect.x0 = max(0, corner.x)
+                                rect.y0 = max(0, corner.y)
+                                rect.y1 = min(page.mediabox.height, rect.y0 + size * 1.15 + 1)
+                                rect.x1 = max(rect.x1, rect.x0 + size)
+                                rect = grow_to_fit(rect, text, size, family, room, bold=bold, italic=italic)
+                                scan_exact = True
+                            elif text.strip():
                                 # A glyph-height selection is smaller than a text layout box.
                                 # A small vertical expansion lets one-line replacements fit.
                                 if rotation in (0, 180):
@@ -1586,8 +1677,11 @@ class Engine:
                             markup, css, archive = text_layout(text, size, family, text_color, rtl_text,
                                                                bold=bold, italic=italic)
                             spare, scale = page.insert_htmlbox(rect, markup, css=css, archive=archive,
-                                                              rotate=rotation, scale_low=.55)
+                                                              rotate=rotation, scale_low=1 if scan_exact else .55)
                             if spare < 0:
+                                if scan_exact:
+                                    raise PDFError(f"This text does not fit on the line at {size:g} pt, the size of the "
+                                                   "scanned letters. Shorten it, or widen the box into empty space.")
                                 raise PDFError("This text does not fit. Enlarge the area or reduce the font size.")
                     elif action == 'highlight':
                         rect = display_rect(page, payload.get('rect'))

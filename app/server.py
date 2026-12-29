@@ -326,6 +326,15 @@ def content(ident: str, page: int):
     return engine.content(ident, page)
 
 
+@app.get('/api/documents/{ident}/scan-size')
+def scan_size(ident: str, page: int, rect: str):
+    try:
+        box = json.loads(rect)
+    except ValueError:
+        raise PDFError('Select an area on the page first.')
+    return engine.scan_size(ident, page, box)
+
+
 @app.get('/api/documents/{ident}/search')
 def search(ident: str, q: str = ''):
     return {'matches': engine.search(ident, q)}
